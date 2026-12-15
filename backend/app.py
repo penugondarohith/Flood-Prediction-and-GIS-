@@ -1,0 +1,391 @@
+"""Flask API for the Flood Prediction and GIS prototype."""
+
+from pathlib import Path
+from typing import Any
+import json
+import os
+
+from flask import Flask, Response, jsonify, request
+from flask_cors import CORS
+
+from config import (
+    API_DEBUG,
+    API_HOST,
+    API_PORT,
+    FRONTEND_ORIGIN,
+    RAW_DATA_DIR,
+    ensure_project_directories,
+    PROCESSED_DATA_DIR,
+    MODELS_DIR,
+)
+from database.db import (
+    acknowledge_alert,
+    create_alert_if_new,
+    get_alert_preferences,
+    get_alerts,
+    get_notifications,
+    get_prediction_history,
+    init_db,
+    save_alert_preferences,
+    save_prediction,
+)
+from services.geo_service import (
+    get_analytics_data,
+    get_dashboard_stats,
+    load_flood_locations,
+)
+from services.model_service import (
+    get_model_metadata,
+    read_json_safe,
+    run_prediction,
+    validate_prediction_input,
+)
+from services.phase6_service import (
+    explain_prediction,
+    export_predictions_csv,
+    fetch_weather,
+    get_historical_floods,
+    search_locations,
+)
+
+PROJECT_NAME = "Flood Prediction and GIS Using Machine Learning"
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024  # 1 MB request size limit
+
+_extra_origins = [
+    o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
+]
+_allowed_origins = list(dict.fromkeys([FRONTEND_ORIGIN, "http://localhost:5173", *_extra_origins]))
+CORS(app, resources={r"/api/*": {"origins": _allowed_origins}})
+ensure_project_directories()
+
+
+def dataset_info(file_path: Path) -> dict[str, Any]:
+    return {
+        "filename": file_path.name,
+        "relative_path": str(file_path.relative_to(RAW_DATA_DIR.parent.parent)),
+        "size_bytes": file_path.stat().st_size,
+        "inspection_status": "not_inspected",
+    }
+
+
+@app.get("/")
+def index():
+    return jsonify({"project": PROJECT_NAME, "status": "API running", "phase": "Phase 3"})
+
+
+@app.get("/api/health")
+def health():
+    return jsonify({"status": "healthy", "service": "flask-backend"})
+
+
+@app.get("/api/datasets")
+def datasets():
+    files = sorted(
+        path for path in RAW_DATA_DIR.rglob("*") if path.is_file() and path.name != ".gitkeep"
+    )
+    return jsonify(
+        {
+            "raw_data_directory": str(RAW_DATA_DIR),
+            "count": len(files),
+            "datasets": [dataset_info(path) for path in files],
+        }
+    )
+
+
+def _read_json(filename: str) -> dict[str, Any]:
+    path = PROCESSED_DATA_DIR / filename
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+
+
+@app.get("/api/data/summary")
+def data_summary():
+    metadata = _read_json("dataset_metadata.json")
+    return jsonify({
+        "raw_record_count": metadata.get("raw_record_count", 0),
+        "processed_record_count": metadata.get("number_of_records", 0),
+        "available_features": metadata.get("feature_names", []),
+        "missing_value_summary": metadata.get("missing_value_summary", {}),
+        "target_available": bool(metadata.get("target_column")),
+        "preparation_status": metadata.get("data_preparation_status", "not_run"),
+    })
+
+
+@app.get("/api/data/eda")
+def data_eda():
+    return jsonify(_read_json("eda_summary.json") or {
+        "status": "not_run",
+        "flood_distribution": {},
+        "feature_statistics": {},
+        "correlation": {},
+        "insights": ["Run python -m src.run_preprocessing first."],
+        "charts": [],
+    })
+
+
+@app.get("/api/data/status")
+def data_status():
+    metadata = _read_json("dataset_metadata.json")
+    processed = [
+        filename for filename in ("flood_cleaned.csv", "flood_features.csv", "flood_target.csv", "flood_model_dataset.csv", "flood_locations.geojson")
+        if (PROCESSED_DATA_DIR / filename).exists()
+    ]
+    return jsonify({
+        "preprocessing_complete": bool(metadata),
+        "processed_dataset_availability": processed,
+        "data_quality_warnings": metadata.get("warnings", []),
+        "status": metadata.get("data_preparation_status", "not_run"),
+    })
+
+
+def _model_metadata() -> dict[str, Any]:
+    path = MODELS_DIR / "model_metadata.json"
+    if not path.exists():
+        status_path = MODELS_DIR / "model_training_status.json"
+        if status_path.exists():
+            try:
+                return json.loads(status_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                return {}
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+
+
+@app.get("/api/models/status")
+def models_status():
+    metadata = _model_metadata()
+    trained = metadata.get("training_status") == "trained"
+    return jsonify({
+        "models_trained": trained,
+        "available_models": metadata.get("available_models", []) if trained else [],
+        "best_model": metadata.get("selected_model"),
+        "training_status": metadata.get("training_status", "not_run"),
+        "reason": metadata.get("reason"),
+    })
+
+
+@app.get("/api/models/metrics")
+def model_metrics():
+    metadata = _model_metadata()
+    return jsonify({
+        "training_status": metadata.get("training_status", "not_run"),
+        "logistic_regression": metadata.get("metrics", {}).get("Logistic Regression"),
+        "decision_tree": metadata.get("metrics", {}).get("Decision Tree"),
+        "random_forest": metadata.get("metrics", {}).get("Random Forest"),
+        "xgboost": metadata.get("metrics", {}).get("XGBoost"),
+        "best_model": metadata.get("selected_model"),
+    })
+
+
+@app.get("/api/models/feature-importance")
+def model_feature_importance():
+    metadata = _model_metadata()
+    return jsonify({
+        "training_status": metadata.get("training_status", "not_run"),
+        "features": list(metadata.get("feature_importance", {}).keys()),
+        "importance": metadata.get("feature_importance", {}),
+    })
+
+
+@app.get("/api/dashboard")
+def dashboard():
+    return jsonify(get_dashboard_stats())
+
+
+@app.get("/api/flood-locations")
+def flood_locations():
+    return jsonify(load_flood_locations())
+
+
+@app.post("/api/predict")
+def predict():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Request body must be valid JSON."}), 400
+
+    cleaned, validation_error = validate_prediction_input(payload)
+    if validation_error or cleaned is None:
+        return jsonify({"error": validation_error}), 400
+
+    result, err, status_code = run_prediction(cleaned)
+    if err or result is None:
+        return jsonify({"error": err, "training_status": get_model_metadata().get("training_status", "blocked")}), status_code
+
+    record_id = save_prediction({
+        "latitude": cleaned.get("latitude"),
+        "longitude": cleaned.get("longitude"),
+        "rainfall": cleaned["rainfall"],
+        "elevation": cleaned["elevation"],
+        "slope": cleaned["slope"],
+        "river_distance": cleaned["river_distance"],
+        "land_cover": cleaned.get("land_cover"),
+        "predicted_class": result["predicted_class"],
+        "predicted_label": result["predicted_label"],
+        "flood_probability": result["flood_probability"],
+        "risk_category": result["risk_category"],
+    })
+    result["prediction_id"] = record_id
+    return jsonify(result), 200
+
+
+@app.get("/api/prediction-history")
+def prediction_history():
+    history = get_prediction_history(limit=100)
+    return jsonify({"count": len(history), "history": history})
+
+
+@app.get("/api/model-info")
+def model_info():
+    model_meta = get_model_metadata()
+    dataset_meta = read_json_safe(PROCESSED_DATA_DIR / "dataset_metadata.json")
+    return jsonify({
+        "model_name": model_meta.get("selected_model"),
+        "training_status": model_meta.get("training_status", "not_run"),
+        "reason": model_meta.get("reason"),
+        "metrics": model_meta.get("metrics", {}),
+        "feature_columns": model_meta.get("feature_columns", []),
+        "last_updated": model_meta.get("last_updated"),
+        "limitations": model_meta.get("limitations", [
+            "Model predictions depend on the availability and quality of Phase 2/3 environmental datasets.",
+            "Predicted probability is not a calibrated risk score unless explicitly validated.",
+        ]),
+        "datasets": dataset_meta.get("sources", []),
+        "training_records": dataset_meta.get("number_of_records", 0),
+    })
+
+
+@app.get("/api/analytics")
+def analytics():
+    return jsonify(get_analytics_data())
+
+
+# --- Phase 6 Endpoints ---
+
+@app.get("/api/weather")
+def weather():
+    lat = request.args.get("lat", type=float)
+    lon = request.args.get("lon", type=float)
+    if lat is None or lon is None:
+        return jsonify({"error": "Query parameters 'lat' and 'lon' are required."}), 400
+    data, status = fetch_weather(lat, lon)
+    return jsonify(data), status
+
+
+@app.get("/api/location-search")
+def location_search():
+    q = request.args.get("q", "")
+    data, status = search_locations(q)
+    return jsonify(data), status
+
+
+@app.post("/api/location-predict")
+def location_predict():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Request body must be valid JSON."}), 400
+
+    cleaned, validation_error = validate_prediction_input(payload)
+    if validation_error or cleaned is None:
+        return jsonify({"error": validation_error}), 400
+
+    result, err, status_code = run_prediction(cleaned)
+    if err or result is None:
+        return jsonify({"error": err, "training_status": get_model_metadata().get("training_status", "blocked")}), status_code
+
+    record_id = save_prediction({
+        "latitude": cleaned.get("latitude"),
+        "longitude": cleaned.get("longitude"),
+        "rainfall": cleaned["rainfall"],
+        "elevation": cleaned["elevation"],
+        "slope": cleaned["slope"],
+        "river_distance": cleaned["river_distance"],
+        "land_cover": cleaned.get("land_cover"),
+        "predicted_class": result["predicted_class"],
+        "predicted_label": result["predicted_label"],
+        "flood_probability": result["flood_probability"],
+        "risk_category": result["risk_category"],
+    })
+    result["prediction_id"] = record_id
+    result["location_name"] = payload.get("location_name")
+
+    if result.get("risk_category") in ("High", "Critical") or result.get("predicted_class") == 1:
+        create_alert_if_new({
+            "location_name": payload.get("location_name") or "Custom Coordinates",
+            "latitude": cleaned.get("latitude"),
+            "longitude": cleaned.get("longitude"),
+            "risk_level": result.get("risk_category") or "High",
+            "flood_probability": result.get("flood_probability"),
+            "explanation": f"Model-generated assessment: {result['predicted_label']} (not an official government warning).",
+        })
+
+    return jsonify(result), 200
+
+
+@app.get("/api/alerts")
+def alerts():
+    return jsonify({"alerts": get_alerts(limit=50)})
+
+
+@app.post("/api/alerts/acknowledge")
+def alerts_acknowledge():
+    payload = request.get_json(silent=True) or {}
+    alert_id = payload.get("alert_id")
+    if not isinstance(alert_id, int):
+        return jsonify({"error": "Integer 'alert_id' is required."}), 400
+    updated = acknowledge_alert(alert_id)
+    if not updated:
+        return jsonify({"error": "Alert not found."}), 404
+    return jsonify({"acknowledged": True, "alert_id": alert_id})
+
+
+@app.get("/api/notifications")
+def notifications():
+    return jsonify({"notifications": get_notifications(limit=50)})
+
+
+@app.route("/api/alert-preferences", methods=["GET", "POST"])
+def alert_preferences():
+    if request.method == "GET":
+        return jsonify(get_alert_preferences())
+    payload = request.get_json(silent=True) or {}
+    return jsonify(save_alert_preferences(payload))
+
+
+@app.post("/api/explain-prediction")
+def explain_prediction_endpoint():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Request body must be valid JSON."}), 400
+    cleaned, validation_error = validate_prediction_input(payload)
+    if validation_error or cleaned is None:
+        return jsonify({"error": validation_error}), 400
+    data, status = explain_prediction(cleaned)
+    return jsonify(data), status
+
+
+@app.get("/api/historical-floods")
+def historical_floods():
+    return jsonify(get_historical_floods(limit=200))
+
+
+@app.get("/api/reports/csv")
+def reports_csv():
+    csv_text = export_predictions_csv()
+    return Response(
+        csv_text,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=flood_predictions_report.csv"},
+    )
+
+
+if __name__ == "__main__":
+    init_db()
+    app.run(host=API_HOST, port=API_PORT, debug=API_DEBUG)

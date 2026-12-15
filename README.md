@@ -1,0 +1,171 @@
+# Flood Prediction and GIS Using Machine Learning
+
+An educational flood susceptibility estimation prototype for Assam, India. The application will eventually combine historical flood observations with rainfall, elevation, river-network and land-cover information to support low, moderate and high susceptibility visualization. It is **not** a real-time flood forecasting or disaster-warning system.
+
+## Phase 1 status
+
+Implemented:
+
+- Flask backend initialization with health and dataset inventory endpoints.
+- Vite + React frontend with Tailwind CSS, basic navigation and backend connectivity status.
+- Read-only CSV/GeoJSON inspection utility.
+- Dataset-source documentation and acquisition guidance.
+- Configuration-based project paths and reproducible dependency files.
+
+Not implemented yet: preprocessing, exploratory analysis, training, prediction endpoints, GIS risk layers or the complete dashboard. Those are Phase 2+ work.
+
+## Technology stack
+
+React, Vite, Tailwind CSS, React Router, Axios, React Leaflet, Recharts, Lucide React; Python, Flask, Flask-CORS, Pandas, NumPy, scikit-learn, Matplotlib, Seaborn, GeoPandas, Shapely, Folium and Joblib.
+
+## Architecture
+
+The React client calls the Flask API. The backend keeps immutable source downloads in backend/data/raw/, future derived data in backend/data/processed/, and future serialized models in backend/models/. Phase 1 exposes only project, health and dataset inventory routes.
+
+## Folder structure
+
+backend/
+  data/raw/          # original downloads; currently empty
+  data/processed/    # generated data; Phase 2+
+  models/            # trained models; Phase 2+
+  notebooks/         # analysis notebooks
+  src/inspect_datasets.py
+  app.py
+  config.py
+  requirements.txt
+frontend/
+  src/{components,pages,services,layouts,hooks,assets}
+  package.json
+  vite.config.js
+docs/dataset_sources.md
+
+## Setup and execution
+
+### Backend (Windows PowerShell)
+
+    cd backend
+    python -m venv venv
+    venv\Scripts\activate
+    pip install -r requirements.txt
+    python app.py
+
+The API runs at http://127.0.0.1:5000.
+
+### Dataset inspection
+
+    python backend/src/inspect_datasets.py
+
+### Frontend
+
+In a second terminal:
+
+    cd frontend
+    npm install
+    npm run dev
+
+Open the Vite URL, normally http://localhost:5173. The frontend uses VITE_API_URL when set, otherwise http://127.0.0.1:5000.
+
+## Dataset sources
+
+See docs/dataset_sources.md for official pages, formats, attributes, licensing notes, status and a time-boxed acquisition procedure. No source data is fabricated or silently converted into negative flood labels.
+
+## Phase 2 status
+
+Phase 2 preprocessing, geospatial validation, EDA generation, processed-data metadata, and Flask analysis endpoints are implemented. Run the pipeline from the backend directory:
+
+    python -m src.run_preprocessing
+
+The current verified run is blocked for model training because the raw-data directory contains no source dataset files. See backend/reports/dataset_availability.json and backend/reports/eda_report.md. Once real downloads are placed in backend/data/raw/, rerun the command; it will never treat an absent flood record as a confirmed non-flood label.
+
+## Phase 3 status
+
+The Logistic Regression and Random Forest training pipeline, evaluation report generation, Joblib persistence, model-status APIs, and React Models page are implemented. Training is currently blocked until a genuine binary Phase 2 model dataset is available. Run:
+
+    python -m src.train_models
+
+Model loading checks can be run with:
+
+    python src/test_models.py
+
+
+---
+
+## Phase 4: Full-Stack Web Application
+
+### New Backend Modules
+- [backend/database/db.py](backend/database/db.py): SQLite persistence (`backend/database/predictions.db`) for `prediction_history`.
+- [backend/services/model_service.py](backend/services/model_service.py): Phase 3 model/pipeline loading, input validation, and prediction execution.
+- [backend/services/geo_service.py](backend/services/geo_service.py): GeoJSON loading, dashboard statistics, and analytics data aggregation.
+- [backend/app.py](backend/app.py): Flask API exposing Phase 1–4 endpoints.
+
+### API Endpoints
+- `GET /api/health` — Backend health check.
+- `GET /api/dashboard` — Dashboard statistics computed from available GeoJSON and SQLite history.
+- `GET /api/flood-locations` — GeoJSON flood-risk locations.
+- `POST /api/predict` — Validate environmental inputs, run the Phase 3 model, and save to SQLite.
+- `GET /api/prediction-history` — Retrieve saved prediction history.
+- `GET /api/model-info` — Model details, evaluation metrics, datasets, and limitations.
+- `GET /api/analytics` — Chart-ready distributions, scatter data, and feature importance.
+
+### Running Locally on Windows 11
+
+1. **Start the Flask Backend** (in PowerShell):
+   ```powershell
+   cd backend
+   .\.venv\Scripts\Activate.ps1
+   python app.py
+   ```
+   The API runs at `http://127.0.0.1:5000`.
+
+2. **Start the React Frontend** (in a second PowerShell window):
+   ```powershell
+   cd frontend
+   npm run dev
+   ```
+   The web app runs at `http://localhost:5173`.
+
+
+---
+
+## Phase 5: Optimization, Security & Deployment
+
+### Performance & Security Enhancements
+- **Model Caching**: `backend/services/model_service.py` caches the loaded Joblib model and preprocessing pipeline in memory using a thread-safe lock (`_MODEL_LOCK`).
+- **Request Limits & CORS**: `backend/app.py` enforces a 1 MB `MAX_CONTENT_LENGTH` limit and supports `CORS_ORIGINS` / `FRONTEND_ORIGIN` environment variables.
+- **Frontend Lazy Loading**: `frontend/src/App.jsx` uses `React.lazy` and `Suspense` for route-level code splitting.
+
+### Deployment Instructions
+
+#### 1. Backend Deployment (Render)
+1. Push the repository to GitHub.
+2. Create a new **Web Service** on Render pointing to the `backend` root directory.
+3. Build Command: `pip install -r requirements.txt`
+4. Start Command: `gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4` (also defined in `backend/Procfile`).
+5. Set Environment Variables (see `backend/.env.example`):
+   - `FLASK_DEBUG=false`
+   - `FRONTEND_ORIGIN=https://YOUR-VERCEL-APP.vercel.app`
+   - `CORS_ORIGINS=https://YOUR-VERCEL-APP.vercel.app`
+6. Note on persistence: Render's ephemeral filesystem resets local SQLite (`predictions.db`) on redeploy; attach a Render Persistent Disk or use a managed PostgreSQL database for production history.
+
+#### 2. Frontend Deployment (Vercel)
+1. Import the GitHub repository in Vercel and set the Root Directory to `frontend`.
+2. Framework Preset: **Vite** (`npm run build`, output `dist`).
+3. SPA Routing: Configured in `frontend/vercel.json`.
+4. Set Environment Variable (see `frontend/.env.example`):
+   - `VITE_API_BASE_URL=https://YOUR-RENDER-BACKEND.onrender.com`
+
+
+---
+
+## Phase 6: Intelligent Monitoring, Early Warning & Explainable AI
+
+### New Backend Endpoints
+- `GET /api/weather?lat=...&lon=...` — Live weather observations and daily rainfall sum from Open-Meteo.
+- `GET /api/location-search?q=...` — Location geocoding search via Open-Meteo Geocoding API.
+- `POST /api/location-predict` — Location-based flood prediction with automated alert generation.
+- `GET /api/alerts` & `POST /api/alerts/acknowledge` — Model-generated flood alerts with duplicate prevention and acknowledgement.
+- `GET /api/notifications` — In-app notification history.
+- `GET /api/alert-preferences` & `POST /api/alert-preferences` — Notification and risk-threshold preferences.
+- `POST /api/explain-prediction` — Explainable AI (SHAP / feature contributions) for individual predictions.
+- `GET /api/historical-floods` — Verified historical flood inventory analysis (`India_Flood_Inventory_v3.csv`).
+- `GET /api/reports/csv` — Downloadable CSV report of prediction history.
