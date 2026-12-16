@@ -78,6 +78,33 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS emergency_shelters (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                name TEXT NOT NULL,
+                facility_type TEXT NOT NULL DEFAULT 'Shelter',
+                address TEXT,
+                latitude REAL NOT NULL,
+                longitude REAL NOT NULL,
+                capacity INTEGER NOT NULL DEFAULT 0,
+                available_capacity INTEGER NOT NULL DEFAULT 0
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS emergency_resources (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                updated_at TEXT NOT NULL,
+                shelter_id INTEGER,
+                resource_name TEXT NOT NULL,
+                quantity INTEGER NOT NULL DEFAULT 0,
+                unit TEXT NOT NULL DEFAULT 'units'
+            )
+            """
+        )
         conn.commit()
 
 
@@ -242,3 +269,63 @@ def save_alert_preferences(prefs: dict[str, Any]) -> dict[str, Any]:
         )
         conn.commit()
     return get_alert_preferences()
+
+
+def list_shelters() -> list[dict[str, Any]]:
+    init_db()
+    with get_connection() as conn:
+        rows = conn.execute("SELECT * FROM emergency_shelters ORDER BY id DESC").fetchall()
+    return [dict(r) for r in rows]
+
+
+def add_shelter(data: dict[str, Any]) -> int:
+    init_db()
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO emergency_shelters (
+                created_at, name, facility_type, address, latitude, longitude, capacity, available_capacity
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                now,
+                data["name"],
+                data.get("facility_type") or "Shelter",
+                data.get("address") or "",
+                float(data["latitude"]),
+                float(data["longitude"]),
+                int(data.get("capacity", 0)),
+                int(data.get("available_capacity", data.get("capacity", 0))),
+            ),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
+
+
+def list_resources() -> list[dict[str, Any]]:
+    init_db()
+    with get_connection() as conn:
+        rows = conn.execute("SELECT * FROM emergency_resources ORDER BY id DESC").fetchall()
+    return [dict(r) for r in rows]
+
+
+def add_resource(data: dict[str, Any]) -> int:
+    init_db()
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO emergency_resources (updated_at, shelter_id, resource_name, quantity, unit)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                now,
+                data.get("shelter_id"),
+                data["resource_name"],
+                int(data.get("quantity", 0)),
+                data.get("unit") or "units",
+            ),
+        )
+        conn.commit()
+        return int(cur.lastrowid)

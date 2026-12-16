@@ -20,12 +20,16 @@ from config import (
 )
 from database.db import (
     acknowledge_alert,
+    add_resource,
+    add_shelter,
     create_alert_if_new,
     get_alert_preferences,
     get_alerts,
     get_notifications,
     get_prediction_history,
     init_db,
+    list_resources,
+    list_shelters,
     save_alert_preferences,
     save_prediction,
 )
@@ -46,6 +50,21 @@ from services.phase6_service import (
     fetch_weather,
     get_historical_floods,
     search_locations,
+)
+from services.phase7_service import (
+    check_satellite_availability,
+    generate_decision_support_report,
+    get_advanced_analytics,
+    get_environmental_fusion_status,
+    get_flood_extent,
+    get_impact_assessment,
+    get_pipeline_status,
+    run_manual_pipeline,
+)
+from services.phase8_service import (
+    get_response_dashboard,
+    get_situation_summary,
+    plan_evacuation_route,
 )
 
 PROJECT_NAME = "Flood Prediction and GIS Using Machine Learning"
@@ -384,6 +403,111 @@ def reports_csv():
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=flood_predictions_report.csv"},
     )
+
+
+# --- Phase 7 Endpoints ---
+
+@app.get("/api/satellite/availability")
+def satellite_availability():
+    lat = request.args.get("lat", default=26.1445, type=float)
+    lon = request.args.get("lon", default=91.7362, type=float)
+    data, status = check_satellite_availability(lat, lon)
+    return jsonify(data), status
+
+
+@app.get("/api/flood-extent")
+def flood_extent():
+    return jsonify(get_flood_extent())
+
+
+@app.get("/api/environmental-data")
+def environmental_data():
+    lat = request.args.get("lat", default=26.1445, type=float)
+    lon = request.args.get("lon", default=91.7362, type=float)
+    return jsonify(get_environmental_fusion_status(lat, lon))
+
+
+@app.get("/api/impact-assessment")
+def impact_assessment():
+    lat = request.args.get("lat", default=26.1445, type=float)
+    lon = request.args.get("lon", default=91.7362, type=float)
+    data, status = get_impact_assessment(lat, lon)
+    return jsonify(data), status
+
+
+@app.post("/api/decision-support")
+def decision_support():
+    payload = request.get_json(silent=True) or {}
+    lat = float(payload.get("latitude", 26.1445))
+    lon = float(payload.get("longitude", 91.7362))
+    return jsonify(generate_decision_support_report(lat, lon))
+
+
+@app.get("/api/advanced-analytics")
+def advanced_analytics():
+    return jsonify(get_advanced_analytics())
+
+
+@app.get("/api/pipeline/status")
+def pipeline_status():
+    return jsonify(get_pipeline_status())
+
+
+@app.post("/api/pipeline/run")
+def pipeline_run():
+    return jsonify(run_manual_pipeline())
+
+
+# --- Phase 8 Endpoints ---
+
+@app.get("/api/response/dashboard")
+def response_dashboard():
+    lat = request.args.get("lat", default=26.1445, type=float)
+    lon = request.args.get("lon", default=91.7362, type=float)
+    return jsonify(get_response_dashboard(lat, lon))
+
+
+@app.get("/api/response/situation-summary")
+def response_situation_summary():
+    lat = request.args.get("lat", default=26.1445, type=float)
+    lon = request.args.get("lon", default=91.7362, type=float)
+    return jsonify(get_situation_summary(lat, lon))
+
+
+@app.route("/api/emergency/shelters", methods=["GET", "POST"])
+def emergency_shelters():
+    if request.method == "GET":
+        return jsonify({"shelters": list_shelters()})
+    payload = request.get_json(silent=True) or {}
+    if not payload.get("name") or payload.get("latitude") is None or payload.get("longitude") is None:
+        return jsonify({"error": "Fields 'name', 'latitude', and 'longitude' are required."}), 400
+    shelter_id = add_shelter(payload)
+    return jsonify({"id": shelter_id, "created": True}), 201
+
+
+@app.route("/api/emergency/resources", methods=["GET", "POST"])
+def emergency_resources():
+    if request.method == "GET":
+        return jsonify({"resources": list_resources()})
+    payload = request.get_json(silent=True) or {}
+    if not payload.get("resource_name"):
+        return jsonify({"error": "Field 'resource_name' is required."}), 400
+    res_id = add_resource(payload)
+    return jsonify({"id": res_id, "created": True}), 201
+
+
+@app.post("/api/routes/plan")
+def routes_plan():
+    payload = request.get_json(silent=True) or {}
+    try:
+        slat = float(payload["start_lat"])
+        slon = float(payload["start_lon"])
+        elat = float(payload["end_lat"])
+        elon = float(payload["end_lon"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "Valid 'start_lat', 'start_lon', 'end_lat', 'end_lon' are required."}), 400
+    data, status = plan_evacuation_route(slat, slon, elat, elon)
+    return jsonify(data), status
 
 
 if __name__ == "__main__":

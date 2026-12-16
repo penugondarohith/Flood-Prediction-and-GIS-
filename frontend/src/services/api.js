@@ -41,4 +41,28 @@ export const explainPrediction = (payload) =>
   api.post("/api/explain-prediction", payload);
 export const getHistoricalFloods = () => api.get("/api/historical-floods");
 
+// Phase 7 endpoints
+export const getSatelliteAvailability = (lat = 26.1445, lon = 91.7362) =>
+  api.get("/api/satellite/availability", { params: { lat, lon } });
+export const getFloodExtent = () => api.get("/api/flood-extent");
+export const getEnvironmentalData = (lat = 26.1445, lon = 91.7362) =>
+  api.get("/api/environmental-data", { params: { lat, lon } });
+export const getImpactAssessment = (lat = 26.1445, lon = 91.7362) =>
+  api.get("/api/impact-assessment", { params: { lat, lon } });
+export const generateDecisionSupport = (latitude = 26.1445, longitude = 91.7362) =>
+  api.post("/api/decision-support", { latitude, longitude });
+export const getPipelineStatus = () => api.get("/api/pipeline/status");
+export const runManualPipeline = () => api.post("/api/pipeline/run");
+
+// Phase 8 endpoints
+export const getResponseDashboard = (lat = 26.1445, lon = 91.7362) =>
+  api.get("/api/response/dashboard", { params: { lat, lon } });
+export const getSituationSummary = (lat = 26.1445, lon = 91.7362) =>
+  api.get("/api/response/situation-summary", { params: { lat, lon } });
+export const getShelters = () => api.get("/api/emergency/shelters");
+export const createShelter = (payload) => api.post("/api/emergency/shelters", payload);
+export const getResources = () => api.get("/api/emergency/resources");
+export const createResource = (payload) => api.post("/api/emergency/resources", payload);
+export const planEvacuationRoute = (payload) => api.post("/api/routes/plan", payload);
+
 export default api;

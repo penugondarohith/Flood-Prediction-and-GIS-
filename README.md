@@ -169,3 +169,29 @@ Model loading checks can be run with:
 - `POST /api/explain-prediction` — Explainable AI (SHAP / feature contributions) for individual predictions.
 - `GET /api/historical-floods` — Verified historical flood inventory analysis (`India_Flood_Inventory_v3.csv`).
 - `GET /api/reports/csv` — Downloadable CSV report of prediction history.
+
+
+---
+
+## Phase 7: Satellite Monitoring, Data Fusion & Decision Support
+
+### New Backend Endpoints
+- `GET /api/satellite/availability` — Sentinel-1 SAR imagery metadata via Copernicus Data Space STAC API.
+- `GET /api/flood-extent` — Verified satellite-derived `flood_extent.geojson` (never fabricated).
+- `GET /api/environmental-data` — Multi-source environmental data fusion & alignment status.
+- `GET /api/impact-assessment` — Nearby infrastructure exposure (hospitals, schools, major roads) via OpenStreetMap Overpass API.
+- `POST /api/decision-support` — Structured decision-support report combining verified system data.
+- `GET /api/advanced-analytics` — Combined analytics, historical yearly counts, and satellite flood area.
+- `GET /api/pipeline/status` & `POST /api/pipeline/run` — Manual environmental processing pipeline status and trigger.
+
+
+---
+
+## Phase 8: Disaster Response, Shelters & Evacuation Routing
+
+### New Backend Endpoints
+- `GET /api/response/dashboard` — Centralized disaster-response summary.
+- `GET /api/response/situation-summary` — AI-assisted situation summary & preparedness checklist over verified data.
+- `GET /api/emergency/shelters` & `POST /api/emergency/shelters` — SQLite-backed emergency shelter management.
+- `GET /api/emergency/resources` & `POST /api/emergency/resources` — SQLite-backed relief resource tracking.
+- `POST /api/routes/plan` — Evacuation route planning via OSRM (OpenStreetMap) with spatial safety disclaimers.

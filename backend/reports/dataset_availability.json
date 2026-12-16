@@ -152,47 +152,7 @@
     },
     {
       "file": "C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\data\\raw\\hydrorivers\\extracted\\HydroRIVERS_v10_as_shp\\HydroRIVERS_v10_as.shp",
-      "format": "shp",
-      "rows": 1428959,
-      "columns": 15,
-      "column_names": [
-        "HYRIV_ID",
-        "NEXT_DOWN",
-        "MAIN_RIV",
-        "LENGTH_KM",
-        "DIST_DN_KM",
-        "DIST_UP_KM",
-        "CATCH_SKM",
-        "UPLAND_SKM",
-        "ENDORHEIC",
-        "DIS_AV_CMS",
-        "ORD_STRA",
-        "ORD_CLAS",
-        "ORD_FLOW",
-        "HYBAS_L12",
-        "geometry"
-      ],
-      "data_types": {
-        "HYRIV_ID": "int32",
-        "NEXT_DOWN": "int32",
-        "MAIN_RIV": "int32",
-        "LENGTH_KM": "float64",
-        "DIST_DN_KM": "float64",
-        "DIST_UP_KM": "float64",
-        "CATCH_SKM": "float64",
-        "UPLAND_SKM": "float64",
-        "ENDORHEIC": "int32",
-        "DIS_AV_CMS": "float64",
-        "ORD_STRA": "int32",
-        "ORD_CLAS": "int32",
-        "ORD_FLOW": "int32",
-        "HYBAS_L12": "int64",
-        "geometry": "geometry"
-      },
-      "missing_values": {},
-      "missing_percentages": {},
-      "duplicate_records": 0,
-      "crs": "None"
+      "error": "AttributeError: partially initialized module 'pyproj' from 'C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\.venv\\Lib\\site-packages\\pyproj\\__init__.py' has no attribute 'network' (most likely due to a circular import)"
     },
     {
       "file": "C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\data\\raw\\nasa_power\\POWER_Assam_PRECTOTCORR_20230101_20231231.csv",
