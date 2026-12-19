@@ -18,14 +18,19 @@ export default function PredictFlood() {
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [modelStatus, setModelStatus] = useState(null);
+  const [statusError, setStatusError] = useState("");
+  const [checkingStatus, setCheckingStatus] = useState(true);
 
   useEffect(() => {
     getModelStatus()
       .then((response) => setModelStatus(response.data))
-      .catch(() => setModelStatus({ models_trained: false, training_status: "unknown" }));
+      .catch((err) => setStatusError(
+        err.response?.data?.error || err.message || "Could not check trained model status."
+      ))
+      .finally(() => setCheckingStatus(false));
   }, []);
 
-  const modelBlocked = modelStatus?.models_trained !== true;
+  const modelReady = modelStatus?.models_trained === true;
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -33,7 +38,7 @@ export default function PredictFlood() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (modelBlocked) {
+    if (!modelReady) {
       setError("Prediction is unavailable because no trained Phase 3 model exists.");
       return;
     }
@@ -79,20 +84,44 @@ export default function PredictFlood() {
       <div>
         <h2 className="text-2xl font-bold text-slate-900">Flood Prediction</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Predictions are disabled until a verified trained Phase 3 ML model is available.
+          Submit environmental measurements to a verified trained Phase 3 model.
         </p>
       </div>
 
-      {modelBlocked && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          <p className="font-semibold">No trained model is available</p>
-          <p className="mt-1">
-            This page does not use an invented fallback as an ML result. Add a valid model-ready dataset and run Phase 3 training.
-          </p>
+      {checkingStatus && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600" role="status">
+          Checking whether a trained model is available...
         </div>
       )}
 
-      <form
+      {statusError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700" role="alert">
+          <p className="font-semibold">Unable to check model availability</p>
+          <p className="mt-1">{statusError}</p>
+          <p className="mt-2">Refresh the page after the backend is available. Prediction remains disabled until model status can be verified.</p>
+        </div>
+      )}
+
+      {!checkingStatus && !statusError && !modelReady && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="status">
+          <h3 className="font-semibold">Flood prediction is not available yet</h3>
+          <p className="mt-1">
+            {modelStatus?.reason || "Phase 3 has not produced a trained model."}
+          </p>
+          <h4 className="mt-4 font-semibold">Required before predictions can run</h4>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Verified binary flood labels, including real flood (1) and confirmed non-flood (0) observations.</li>
+            <li>Matched rainfall, elevation, slope, river-distance, and land-cover features for each observation.</li>
+            <li>Valid latitude and longitude coordinates for each training record.</li>
+          </ul>
+          <p className="mt-4 text-xs">
+            Once a validated dataset is available, run <code>python -m src.run_preprocessing</code> and then{" "}
+            <code>python -m src.train_models</code> from the backend directory.
+          </p>
+        </section>
+      )}
+
+      {modelReady && <form
         onSubmit={handleSubmit}
         className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-5"
       >
@@ -209,7 +238,7 @@ export default function PredictFlood() {
 
         <button
           type="submit"
-          disabled={loading || modelBlocked}
+          disabled={loading}
           className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
         >
           {loading ? (
@@ -219,7 +248,7 @@ export default function PredictFlood() {
           )}
           {loading ? "Running Prediction..." : "Predict Flood"}
         </button>
-      </form>
+      </form>}
 
       {error && (
         <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
