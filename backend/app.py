@@ -74,8 +74,14 @@ app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024  # 1 MB request size limit
 _extra_origins = [
     o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
 ]
-_allowed_origins = list(dict.fromkeys([FRONTEND_ORIGIN, "http://localhost:5173", *_extra_origins]))
-CORS(app, resources={r"/api/*": {"origins": _allowed_origins}})
+_allowed_origins = list(dict.fromkeys([
+    FRONTEND_ORIGIN,
+    "https://flood-prediction-and-1xp2xy3mx-penugondarohith2004-6464.vercel.app",
+    "https://flood-prediction-and-gis.vercel.app",
+    "http://localhost:5173",
+    *_extra_origins,
+]))
+CORS(app, resources={r"/api/*": {"origins": _allowed_origins, "regex": r"^https://[A-Za-z0-9-]+\.vercel\.app$"}})
 ensure_project_directories()
 init_db()
 

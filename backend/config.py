@@ -15,7 +15,7 @@ NOTEBOOKS_DIR = BACKEND_DIR / "notebooks"
 API_HOST = os.getenv("FLASK_HOST", "127.0.0.1")
 API_PORT = int(os.getenv("FLASK_PORT", "5000"))
 API_DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
-FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://flood-prediction-and-1xp2xy3mx-penugondarohith2004-6464.vercel.app")
 
 
 def ensure_project_directories() -> None:

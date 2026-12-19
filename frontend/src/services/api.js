@@ -1,11 +1,15 @@
 import axios from "axios";
 
+const isProductionHost = typeof window !== "undefined" && !["localhost", "127.0.0.1"].includes(window.location.hostname);
+
 const api = axios.create({
   baseURL:
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_API_URL ||
-    "http://127.0.0.1:5000",
-  timeout: 10000,
+    (isProductionHost
+      ? "https://flood-prediction-and-gis.onrender.com"
+      : "http://127.0.0.1:5000"),
+  timeout: 15000,
 });
 
 export const getHealth = () => api.get("/api/health");
