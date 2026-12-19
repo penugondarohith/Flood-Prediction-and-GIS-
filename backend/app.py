@@ -152,7 +152,7 @@ def data_eda():
 def data_status():
     metadata = _read_json("dataset_metadata.json")
     processed = [
-        filename for filename in ("flood_cleaned.csv", "flood_features.csv", "flood_target.csv", "flood_model_dataset.csv", "flood_locations.geojson")
+        filename for filename in ("flood_cleaned.csv", "flood_features.csv", "flood_target.csv", "flood_model_dataset.csv", "processed_features.csv", "district_flood_area.geojson", "flood_locations.geojson")
         if (PROCESSED_DATA_DIR / filename).exists()
     ]
     return jsonify({

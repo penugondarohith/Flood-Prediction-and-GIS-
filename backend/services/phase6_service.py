@@ -276,6 +276,7 @@ def get_historical_floods(limit: int = 200) -> dict[str, Any]:
     """Load verified historical flood records from India_Flood_Inventory_v3.csv if present."""
     candidates = [
         RAW_DATA_DIR / "flood_inventory" / "India_Flood_Inventory_v3.csv",
+        RAW_DATA_DIR / "India_Flood_Inventory_v3.csv",
         RAW_DATA_DIR.parent.parent / "India_Flood_Inventory_v3.csv",
     ]
     csv_path = next((p for p in candidates if p.exists()), None)

@@ -1,0 +1,24 @@
+{
+  "datasets": [
+    {"name":"India_Flood_Inventory_v3.csv","original_location":"project root","backend_destination":"backend/data/raw/flood_inventory/","status":"copied","rows":6876,"validation":"valid CSV; valid flood inventory; 916 Assam rows; 0 valid coordinate rows"},
+    {"name":"District_FloodedArea.csv","original_location":"project root","backend_destination":"backend/data/raw/flood_inventory/","status":"copied","rows":732,"validation":"valid CSV; district-level flooded-area data; no coordinates"},
+    {"name":"District_FloodImpact.csv","original_location":"project root","backend_destination":"backend/data/raw/flood_inventory/","status":"copied","rows":732,"validation":"valid CSV; district-level impact data; no coordinates"},
+    {"name":"POWER_Point_Daily_20200101_20241231_017d39N_078d49E_LST.csv","original_location":"project root","backend_destination":"backend/data/raw/rainfall/","status":"copied","rows":1827,"validation":"valid NASA POWER CSV; corrected precipitation and weather fields; coordinates 17.385,78.4867 (Hyderabad), not Assam"},
+    {"name":"POWER_Regional_Daily_20250101_20251231.csv","original_location":"project root","backend_destination":"backend/data/raw/rainfall/","status":"copied","rows":10220,"validation":"valid CSV; PW precipitable-water field is not matched daily rainfall"},
+    {"name":"district_nwic.shp with dbf/shx/prj","original_location":"district_nwic_shp","backend_destination":"backend/data/raw/boundaries/","status":"copied","rows":733,"validation":"valid shapefile; EPSG:7755; transform to EPSG:4326 before GeoJSON use"},
+    {"name":"district_nwic.GeoJSON","original_location":"district_nwic_geojson","backend_destination":"backend/data/raw/boundaries/","status":"copied","rows":733,"validation":"valid GeoJSON; EPSG:7755; transform to EPSG:4326 before use"},
+    {"name":"district_nwic.kmz","original_location":"project root","backend_destination":"backend/data/raw/boundaries/","status":"copied","validation":"boundary archive copied"},
+    {"name":"HydroRIVERS_v10_ar.gdb","original_location":"project root","backend_destination":"backend/data/raw/rivers/","status":"copied","rows":324078,"validation":"valid EPSG:4326 File GeoDatabase; bounds indicate Arctic coverage, incompatible with India"},
+    {"name":"RF25_indselect_rfp25.nc","original_location":"project root","backend_destination":null,"status":"not copied; corrupted/empty","validation":"file size is 0 bytes"},
+    {"name":"Unconfirmed 684151.crdownload","original_location":"project root","backend_destination":null,"status":"not copied; incomplete download","validation":"browser partial download"},
+    {"name":"Unconfirmed 708455.crdownload","original_location":"project root","backend_destination":null,"status":"not copied; incomplete download","validation":"browser partial download"}
+  ],
+  "missing_requirements": [
+    "Elevation/DEM raster or elevation column",
+    "HydroRIVERS coverage for India",
+    "Matched daily rainfall for flood inventory observations",
+    "Valid flood-observation coordinates",
+    "Explicit binary flood target",
+    "Trained model artifact and metadata"
+  ]
+}

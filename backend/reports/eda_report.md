@@ -2,7 +2,7 @@
 
 ## Dataset overview
 
-- Source selected: C:\Users\VvidyasagarM\Downloads\Flood-Prediction-and-GIS--main\Flood-Prediction-and-GIS--main\India_Flood_Inventory_v3.csv
+- Source selected: C:\Users\VvidyasagarM\Downloads\Flood-Prediction-and-GIS--main\Flood-Prediction-and-GIS--main\backend\data\raw\flood_inventory\India_Flood_Inventory_v3.csv
 - Raw records: 916
 - Processed records: 916
 - Preparation status: blocked_for_training

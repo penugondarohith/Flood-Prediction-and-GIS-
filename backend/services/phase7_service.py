@@ -94,10 +94,11 @@ def get_environmental_fusion_status(lat: float = 26.1445, lon: float = 91.7362) 
     """Summarize multi-source environmental data availability and alignment status."""
     weather, _ = fetch_weather(lat, lon)
     raw_sources = {
-        "nasa_power": (RAW_DATA_DIR / "nasa_power").exists(),
-        "hydrorivers": (RAW_DATA_DIR / "hydrorivers").exists(),
+        "nasa_power": (RAW_DATA_DIR / "rainfall").exists() and any((RAW_DATA_DIR / "rainfall").glob("*.csv")),
+        "hydrorivers": (RAW_DATA_DIR / "rivers").exists() and any((RAW_DATA_DIR / "rivers").iterdir()),
         "worldcover": (RAW_DATA_DIR / "worldcover").exists(),
-        "flood_inventory": (RAW_DATA_DIR / "flood_inventory").exists(),
+        "flood_inventory": (RAW_DATA_DIR / "flood_inventory").exists() and any((RAW_DATA_DIR / "flood_inventory").glob("*.csv")),
+        "district_boundaries": ((RAW_DATA_DIR / "boundaries").exists() and any((RAW_DATA_DIR / "boundaries").glob("*.GeoJSON"))) or any((RAW_DATA_DIR / "boundaries").glob("*.shp")),
     }
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),

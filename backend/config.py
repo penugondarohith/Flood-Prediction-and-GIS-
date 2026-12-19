@@ -8,6 +8,7 @@ BACKEND_DIR = PROJECT_ROOT / "backend"
 DATA_DIR = BACKEND_DIR / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
+EXTERNAL_DATA_DIR = DATA_DIR / "external"
 MODELS_DIR = BACKEND_DIR / "models"
 NOTEBOOKS_DIR = BACKEND_DIR / "notebooks"
 
@@ -19,5 +20,5 @@ FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 
 def ensure_project_directories() -> None:
     """Create empty runtime directories without touching source datasets."""
-    for directory in (RAW_DATA_DIR, PROCESSED_DATA_DIR, MODELS_DIR, NOTEBOOKS_DIR):
+    for directory in (RAW_DATA_DIR, PROCESSED_DATA_DIR, EXTERNAL_DATA_DIR, MODELS_DIR, NOTEBOOKS_DIR):
         directory.mkdir(parents=True, exist_ok=True)
