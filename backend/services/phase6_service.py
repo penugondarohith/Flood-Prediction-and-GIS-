@@ -18,6 +18,8 @@ from services.model_service import (
     find_trained_model_path,
     get_model_metadata,
 )
+from services.weather_service import fetch_weather as weather_fetch_weather
+from services.weather_service import search_locations as weather_search_locations
 
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -50,7 +52,7 @@ def _first_weather_value(value: Any) -> Any:
     return value
 
 
-def fetch_weather(latitude: float, longitude: float) -> tuple[dict[str, Any], int]:
+def _legacy_fetch_weather(latitude: float, longitude: float) -> tuple[dict[str, Any], int]:
     """Fetch, cache, validate, and rate-limit Open-Meteo weather requests."""
     latitude = round(float(latitude), 4)
     longitude = round(float(longitude), 4)
@@ -173,7 +175,7 @@ def fetch_weather(latitude: float, longitude: float) -> tuple[dict[str, Any], in
     return response, 200
 
 
-def search_locations(query: str, count: int = 8) -> tuple[dict[str, Any], int]:
+def _legacy_search_locations(query: str, count: int = 8) -> tuple[dict[str, Any], int]:
     """Search geographical locations using Open-Meteo Geocoding API."""
     if not query or len(query.strip()) < 2:
         return {"results": [], "error": "Query must be at least 2 characters."}, 400
@@ -218,6 +220,14 @@ def search_locations(query: str, count: int = 8) -> tuple[dict[str, Any], int]:
     with LOCATION_CACHE_LOCK:
         LOCATION_CACHE[cache_key] = {"retrieved_at_epoch": now, "response": response}
     return response, 200
+
+
+def fetch_weather(latitude: float, longitude: float, force_refresh: bool = False) -> tuple[dict[str, Any], int]:
+    return weather_fetch_weather(latitude, longitude, force_refresh=force_refresh)
+
+
+def search_locations(query: str, count: int = 8) -> tuple[dict[str, Any], int]:
+    return weather_search_locations(query, count=count)
 
 
 def explain_prediction(cleaned: dict[str, Any]) -> tuple[dict[str, Any], int]:

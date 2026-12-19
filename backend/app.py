@@ -295,7 +295,8 @@ def weather():
     lon = request.args.get("lon", type=float)
     if lat is None or lon is None:
         return jsonify({"error": "Query parameters 'lat' and 'lon' are required."}), 400
-    data, status = fetch_weather(lat, lon)
+    force_refresh = request.args.get("refresh", default="false").lower() in ("1", "true", "yes")
+    data, status = fetch_weather(lat, lon, force_refresh=force_refresh)
     return jsonify(data), status
 
 

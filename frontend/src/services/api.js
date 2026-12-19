@@ -26,8 +26,8 @@ export const getModelInfo = () => api.get("/api/model-info");
 export const getAnalytics = () => api.get("/api/analytics");
 
 // Phase 6 endpoints
-export const getWeather = (lat, lon) =>
-  api.get("/api/weather", { params: { lat, lon } });
+export const getWeather = (lat, lon, forceRefresh = false) =>
+  api.get("/api/weather", { params: { lat, lon, refresh: forceRefresh } });
 export const searchLocations = (q) =>
   api.get("/api/location-search", { params: { q } });
 export const getAlerts = () => api.get("/api/alerts");

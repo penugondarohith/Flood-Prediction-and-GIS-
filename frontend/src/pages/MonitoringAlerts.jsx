@@ -11,7 +11,7 @@ import {
 } from "../services/api";
 
 export default function MonitoringAlerts() {
-  const [query, setQuery] = useState("Guwahati");
+  const [query, setQuery] = useState("Hyderabad");
   const [locations, setLocations] = useState([]);
   const [weather, setWeather] = useState(null);
   const [weatherErr, setWeatherErr] = useState("");
@@ -49,16 +49,16 @@ export default function MonitoringAlerts() {
 
   useEffect(() => {
     loadAll();
-    handleWeatherFetch(26.1445, 91.7362);
+    handleWeatherFetch(17.38405, 78.45636);
   }, []);
 
-  const handleWeatherFetch = (lat, lon) => {
+  const handleWeatherFetch = (lat, lon, forceRefresh = false) => {
     const requestKey = `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`;
-    if (weatherRequestRef.current === requestKey) return;
+    if (!forceRefresh && weatherRequestRef.current === requestKey) return;
     weatherRequestRef.current = requestKey;
     setWeatherLoading(true);
     setWeatherErr("");
-    getWeather(lat, lon)
+    getWeather(lat, lon, forceRefresh)
       .then((r) => setWeather(r.data))
       .catch((err) => {
         const data = err.response?.data;
@@ -200,13 +200,31 @@ export default function MonitoringAlerts() {
             <div>
               <span className="text-xs text-slate-500">Observation Time</span>
               <p className="mt-1 text-xs font-medium text-slate-700">
-                {weather.timestamp} ({weather.source})
+                {weather.timestamp || weather.last_updated || "Unavailable"}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                {weather.stale ? "Stale cached data" : weather.cached ? "Cached data" : "Live data"} · {weather.source}
               </p>
             </div>
           </div>
         ) : (
           <p className="text-sm text-slate-500">Weather data not available.</p>
         )}
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={weatherLoading}
+            onClick={() => handleWeatherFetch(
+              weather?.latitude ?? 17.38405,
+              weather?.longitude ?? 78.45636,
+              true
+            )}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {weatherLoading ? "Refreshing..." : "Refresh Weather"}
+          </button>
+        </div>
       </div>
 
       {/* Early Warning Alerts */}
