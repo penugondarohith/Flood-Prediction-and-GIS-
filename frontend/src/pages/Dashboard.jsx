@@ -43,13 +43,20 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  const loadDashboard = () => {
+    setLoading(true);
+    setError("");
     getDashboard()
       .then((res) => setData(res.data))
-      .catch((err) =>
-        setError(err.response?.data?.error || "Failed to load dashboard data.")
-      )
+      .catch((err) => {
+        const message = err.response?.data?.error;
+        setError(message || "Failed to load dashboard data. The backend API may be offline.");
+      })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadDashboard();
   }, []);
 
   if (loading) {
@@ -62,8 +69,15 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        {error}
+      <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <span>{error}</span>
+        <button
+          type="button"
+          onClick={loadDashboard}
+          className="ml-4 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+        >
+          Retry
+        </button>
       </div>
     );
   }
