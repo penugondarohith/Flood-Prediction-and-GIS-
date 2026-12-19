@@ -161,6 +161,12 @@ def create_alert_if_new(alert: dict[str, Any]) -> int | None:
     init_db()
     loc = alert.get("location_name") or "Custom Coordinates"
     risk = alert["risk_level"]
+    prefs = get_alert_preferences()
+    ranks = {"Low": 1, "Moderate": 2, "High": 3, "Very High": 4, "Critical": 4}
+    if not prefs.get("in_app_enabled", 1):
+        return None
+    if ranks.get(risk, 0) < ranks.get(prefs.get("min_risk_level") or "High", 3):
+        return None
     with get_connection() as conn:
         existing = conn.execute(
             """

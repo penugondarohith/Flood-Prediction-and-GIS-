@@ -336,7 +336,10 @@ def location_predict():
     result["prediction_id"] = record_id
     result["location_name"] = payload.get("location_name")
 
-    if result.get("risk_category") in ("High", "Critical") or result.get("predicted_class") == 1:
+    model_metadata = get_model_metadata()
+    actual_model_available = model_metadata.get("training_status") == "trained" and "Fallback" not in str(result.get("model_used", ""))
+
+    if actual_model_available and (result.get("risk_category") in ("Moderate", "High", "Very High", "Critical") or result.get("predicted_class") == 1):
         create_alert_if_new({
             "location_name": payload.get("location_name") or "Custom Coordinates",
             "latitude": cleaned.get("latitude"),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Check, CloudRain, MapPin, Search, Thermometer } from "lucide-react";
 import {
   acknowledgeAlert,
@@ -24,6 +24,13 @@ export default function MonitoringAlerts() {
     min_risk_level: "High",
   });
   const [prefsSaved, setPrefsSaved] = useState(false);
+  const [loadingWeather, setLoadingWeather] = useState(false);
+  const [loadingLocations, setLoadingLocations] = useState(false);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [searchLoading, setSearchLoading] = useState(false);
+
+  const weatherRequestRef = useRef(null);
+  const searchRequestRef = useRef(false);
 
   const loadAll = () => {
     getAlerts().then((r) => setAlerts(r.data?.alerts || [])).catch(() => {});
@@ -46,20 +53,39 @@ export default function MonitoringAlerts() {
   }, []);
 
   const handleWeatherFetch = (lat, lon) => {
+    const requestKey = `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`;
+    if (weatherRequestRef.current === requestKey) return;
+    weatherRequestRef.current = requestKey;
+    setWeatherLoading(true);
     setWeatherErr("");
     getWeather(lat, lon)
       .then((r) => setWeather(r.data))
-      .catch((err) =>
-        setWeatherErr(err.response?.data?.error || "Weather API unavailable.")
-      );
+      .catch((err) => {
+        const data = err.response?.data;
+        setWeatherErr(data?.error || "Weather API unavailable.");
+        if (data?.available && data?.stale) setWeather(data);
+      })
+      .finally(() => {
+        weatherRequestRef.current = null;
+        setWeatherLoading(false);
+      });
   };
 
   const handleSearch = (e) => {
-    e.preventDefault();
-    if (query.trim().length < 2) return;
+    e?.preventDefault();
+    if (query.trim().length < 2 || searchRequestRef.current) return;
+    searchRequestRef.current = true;
+    setSearchLoading(true);
     searchLocations(query)
       .then((r) => setLocations(r.data?.results || []))
-      .catch(() => setLocations([]));
+      .catch((err) => {
+        setLocations([]);
+        setWeatherErr(err.response?.data?.error || "Location search unavailable.");
+      })
+      .finally(() => {
+        searchRequestRef.current = false;
+        setSearchLoading(false);
+      });
   };
 
   const handleAck = async (id) => {
@@ -73,6 +99,12 @@ export default function MonitoringAlerts() {
     setPrefsSaved(true);
     setTimeout(() => setPrefsSaved(false), 2500);
   };
+
+  useEffect(() => {
+    if (query.trim().length < 2) return;
+    const timer = setTimeout(() => handleSearch(), 600);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   return (
     <div className="space-y-6">
@@ -100,51 +132,69 @@ export default function MonitoringAlerts() {
           </div>
           <button
             type="submit"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            disabled={searchLoading}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Search Location
+            {searchLoading ? "Searching..." : "Search Location"}
           </button>
         </form>
 
-        {locations.length > 0 && (
+        {searchLoading ? (
+          <p className="text-sm text-slate-500">Loading locations...</p>
+        ) : locations.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {locations.map((loc, idx) => (
               <button
                 key={idx}
                 onClick={() => handleWeatherFetch(loc.latitude, loc.longitude)}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700 hover:bg-blue-50"
+                disabled={weatherLoading}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <MapPin className="h-3 w-3 text-blue-600" />
                 {loc.name}, {loc.country}
               </button>
             ))}
           </div>
+        ) : (
+          query.trim().length >= 2 && (
+            <p className="text-sm text-slate-500">No locations found.</p>
+          )
+        )}
+
+        {weatherLoading && (
+          <p className="text-sm text-blue-600">Loading weather observation...</p>
         )}
 
         {weatherErr && (
           <p className="text-sm text-red-600">{weatherErr}</p>
         )}
 
-        {weather?.available && (
+        {weather?.stale && (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            Showing the last cached weather observation from {weather.last_updated || weather.timestamp || "an earlier update"}. It may be outdated.
+          </p>
+        )}
+
+        {weather?.available ? (
           <div className="grid gap-4 sm:grid-cols-4 rounded-lg bg-slate-50 p-4 text-sm">
             <div>
               <span className="text-xs text-slate-500">Temperature</span>
               <p className="mt-1 flex items-center gap-1 font-bold text-slate-900">
                 <Thermometer className="h-4 w-4 text-amber-500" />
-                {weather.temperature_c} °C
+                {weather.temperature_c != null ? `${weather.temperature_c} °C` : "N/A"}
               </p>
             </div>
             <div>
               <span className="text-xs text-slate-500">Humidity</span>
               <p className="mt-1 font-bold text-slate-900">
-                {weather.relative_humidity_pct}%
+                {weather.relative_humidity_pct != null ? `${weather.relative_humidity_pct}%` : "N/A"}
               </p>
             </div>
             <div>
               <span className="text-xs text-slate-500">Daily Rain Sum</span>
               <p className="mt-1 flex items-center gap-1 font-bold text-slate-900">
                 <CloudRain className="h-4 w-4 text-blue-600" />
-                {weather.daily_rain_sum_mm ?? 0} mm
+                {weather.daily_rain_sum_mm != null ? `${weather.daily_rain_sum_mm} mm` : "N/A"}
               </p>
             </div>
             <div>
@@ -154,6 +204,8 @@ export default function MonitoringAlerts() {
               </p>
             </div>
           </div>
+        ) : (
+          <p className="text-sm text-slate-500">Weather data not available.</p>
         )}
       </div>
 
