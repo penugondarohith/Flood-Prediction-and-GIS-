@@ -17,10 +17,9 @@ if __name__ == "__main__":
             "reason": f"Training dataset not found or empty: {DATASET_PATH}",
             "dataset_source": str(DATASET_PATH),
             "missing_requirements": [
-                "Explicit binary flood target",
-                "Matched rainfall and elevation features",
-                "River-distance feature",
-                "Valid geospatial training coordinates",
+                "Explicit binary flood target with both 0 and 1 classes",
+                "Matched rainfall, elevation, slope, river-distance, and land-cover features",
+                "Valid latitude and longitude coordinates for training observations",
             ],
         }
         (MODELS_DIR / "model_training_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
@@ -36,10 +35,9 @@ if __name__ == "__main__":
             "reason": str(error),
             "dataset_source": str(DATASET_PATH),
             "missing_requirements": [
-                "Explicit binary flood target",
-                "Matched rainfall and elevation features",
-                "River-distance feature",
-                "Valid geospatial training coordinates",
+                "Explicit binary flood target with both 0 and 1 classes",
+                "Matched rainfall, elevation, slope, river-distance, and land-cover features",
+                "Valid latitude and longitude coordinates for training observations",
             ],
         }
         (MODELS_DIR / "model_training_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")

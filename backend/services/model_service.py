@@ -60,10 +60,9 @@ def get_model_metadata() -> dict[str, Any]:
             "training_status": "blocked",
             "reason": "Phase 3 training is blocked: no model-ready dataset with an explicit binary flood target and matched environmental features is available.",
             "missing_requirements": [
-                "Explicit binary flood target",
-                "Matched rainfall and elevation features",
-                "River-distance feature",
-                "Valid geospatial training coordinates",
+                "Explicit binary flood target with both 0 and 1 classes",
+                "Matched rainfall, elevation, slope, river-distance, and land-cover features",
+                "Valid latitude and longitude coordinates for training observations",
             ],
         }
     return {

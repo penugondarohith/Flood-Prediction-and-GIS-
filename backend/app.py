@@ -170,31 +170,26 @@ def data_status():
 
 
 def _model_metadata() -> dict[str, Any]:
-    path = MODELS_DIR / "model_metadata.json"
-    if not path.exists():
-        status_path = MODELS_DIR / "model_training_status.json"
-        if status_path.exists():
-            try:
-                return json.loads(status_path.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                return {}
-        return {}
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {}
+    return get_model_metadata()
 
 
 @app.get("/api/models/status")
 def models_status():
     metadata = _model_metadata()
     trained = metadata.get("training_status") == "trained"
+    missing_requirements = list(metadata.get("missing_requirements", [])) if trained else [
+            "Explicit binary flood target containing both 0 and 1 classes",
+            "Matched rainfall, elevation, slope, river-distance, and land-cover features",
+            "Valid latitude and longitude coordinates for each training observation",
+            "At least 10 valid observations with at least 2 records in each flood class",
+        ]
     return jsonify({
         "models_trained": trained,
         "available_models": metadata.get("available_models", []) if trained else [],
         "best_model": metadata.get("selected_model"),
         "training_status": metadata.get("training_status", "not_run"),
         "reason": metadata.get("reason"),
+        "missing_requirements": missing_requirements,
     })
 
 

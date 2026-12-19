@@ -31,6 +31,13 @@ export default function PredictFlood() {
   }, []);
 
   const modelReady = modelStatus?.models_trained === true;
+  const missingRequirements = modelStatus?.missing_requirements?.length
+    ? modelStatus.missing_requirements
+    : [
+        "Verified binary flood labels with real flood (1) and confirmed non-flood (0) observations.",
+        "Matched rainfall, elevation, slope, river-distance, and land-cover features.",
+        "Valid latitude and longitude coordinates for training records.",
+      ];
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -110,9 +117,7 @@ export default function PredictFlood() {
           </p>
           <h4 className="mt-4 font-semibold">Required before predictions can run</h4>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>Verified binary flood labels, including real flood (1) and confirmed non-flood (0) observations.</li>
-            <li>Matched rainfall, elevation, slope, river-distance, and land-cover features for each observation.</li>
-            <li>Valid latitude and longitude coordinates for each training record.</li>
+            {missingRequirements.map((requirement) => <li key={requirement}>{requirement}</li>)}
           </ul>
           <p className="mt-4 text-xs">
             Once a validated dataset is available, run <code>python -m src.run_preprocessing</code> and then{" "}
