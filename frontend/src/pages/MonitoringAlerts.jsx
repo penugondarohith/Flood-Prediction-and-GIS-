@@ -10,6 +10,48 @@ import {
   searchLocations,
 } from "../services/api";
 
+const DIRECT_WEATHER_CACHE_TTL = 15 * 60 * 1000;
+
+async function fetchDirectOpenMeteo(lat, lon) {
+  const cacheKey = `weather:${lat.toFixed(4)},${lon.toFixed(4)}`;
+  try {
+    const cached = JSON.parse(localStorage.getItem(cacheKey));
+    if (cached?.retrievedAt && Date.now() - cached.retrievedAt < DIRECT_WEATHER_CACHE_TTL) {
+      return { ...cached.response, cached: true, stale: false, live: false };
+    }
+  } catch {}
+
+  const params = new URLSearchParams({
+    latitude: String(lat), longitude: String(lon),
+    current: "temperature_2m,relative_humidity_2m,rain,precipitation,weather_code",
+    daily: "precipitation_sum,rain_sum", timezone: "auto", forecast_days: "1",
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Open-Meteo unavailable (${response.status})`);
+    const data = await response.json();
+    const current = data.current || {};
+    const daily = data.daily || {};
+    const result = {
+      available: true, source: "Open-Meteo", live: true, cached: false, stale: false,
+      latitude: data.latitude, longitude: data.longitude, timestamp: current.time,
+      last_updated: new Date().toISOString(), temperature_c: current.temperature_2m,
+      relative_humidity_pct: current.relative_humidity_2m,
+      current_rain_mm: current.rain, current_precipitation_mm: current.precipitation,
+      daily_rain_sum_mm: Array.isArray(daily.rain_sum) ? daily.rain_sum[0] : daily.rain_sum,
+      daily_precipitation_sum_mm: Array.isArray(daily.precipitation_sum) ? daily.precipitation_sum[0] : daily.precipitation_sum,
+      weather_code: current.weather_code,
+      note: "Daily rainfall sum is a forecast value; it is not ground observation.",
+    };
+    localStorage.setItem(cacheKey, JSON.stringify({ retrievedAt: Date.now(), response: result }));
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default function MonitoringAlerts() {
   const [query, setQuery] = useState("Hyderabad");
   const [locations, setLocations] = useState([]);
@@ -60,10 +102,15 @@ export default function MonitoringAlerts() {
     setWeatherErr("");
     getWeather(lat, lon, forceRefresh)
       .then((r) => setWeather(r.data))
-      .catch((err) => {
-        const data = err.response?.data;
-        setWeatherErr(data?.error || "Weather API unavailable.");
-        if (data?.available && data?.stale) setWeather(data);
+      .catch(async (err) => {
+        try {
+          const direct = await fetchDirectOpenMeteo(Number(lat), Number(lon));
+          setWeather(direct);
+          setWeatherErr("");
+        } catch {
+          const data = err.response?.data;
+          setWeatherErr(data?.error || "Weather API unavailable. No cached weather observation is available.");
+        }
       })
       .finally(() => {
         weatherRequestRef.current = null;

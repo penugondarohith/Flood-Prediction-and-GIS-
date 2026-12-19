@@ -114,8 +114,8 @@ def get_analytics_data() -> dict[str, Any]:
     model_meta = get_model_metadata()
     eda = read_json_safe(PROCESSED_DATA_DIR / "eda_summary.json")
 
-    flood_counts = {"Flood": 0, "No Flood": 0}
-    risk_counts = {"Low": 0, "Moderate": 0, "High": 0}
+    flood_counts = {"Observed Flood Area": 0, "No Observed Flood Area": 0}
+    risk_counts = {"Low": 0, "Moderate": 0, "High": 0, "Very High": 0}
     rainfall_vs_prob: list[dict[str, Any]] = []
     elevation_vs_prob: list[dict[str, Any]] = []
     river_vs_prob: list[dict[str, Any]] = []
@@ -123,12 +123,18 @@ def get_analytics_data() -> dict[str, Any]:
     for feat in features:
         props = feat.get("properties") or {}
         pred = props.get("predicted_class")
+        observed_area = props.get("observed_flood_area_percent")
         if pred == 1:
-            flood_counts["Flood"] += 1
+            flood_counts["Observed Flood Area"] += 1
         elif pred == 0:
-            flood_counts["No Flood"] += 1
+            flood_counts["No Observed Flood Area"] += 1
+        elif isinstance(observed_area, (int, float)):
+            if float(observed_area) > 0:
+                flood_counts["Observed Flood Area"] += 1
+            else:
+                flood_counts["No Observed Flood Area"] += 1
 
-        risk = str(props.get("risk_category", "")).strip().title()
+        risk = str(props.get("risk_category") or props.get("observed_flood_area_category") or "").strip().title()
         if risk in risk_counts:
             risk_counts[risk] += 1
 
