@@ -81,7 +81,7 @@ _allowed_origins = list(dict.fromkeys([
     "http://localhost:5173",
     *_extra_origins,
 ]))
-CORS(app, resources={r"/api/*": {"origins": _allowed_origins, "regex": r"^https://[A-Za-z0-9-]+\.vercel\.app$"}})
+CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=False)
 ensure_project_directories()
 init_db()
 
