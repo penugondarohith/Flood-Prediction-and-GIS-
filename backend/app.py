@@ -272,6 +272,13 @@ def prediction_history():
 def model_info():
     model_meta = get_model_metadata()
     dataset_meta = read_json_safe(PROCESSED_DATA_DIR / "dataset_metadata.json")
+    dataset_source = dataset_meta.get("dataset_source")
+    available_features = dataset_meta.get("feature_names", [])
+    datasets = []
+    if dataset_source:
+        datasets.append(str(dataset_source))
+    if available_features:
+        datasets.append("Available environmental features: " + ", ".join(available_features))
     return jsonify({
         "model_name": model_meta.get("selected_model"),
         "training_status": model_meta.get("training_status", "not_run"),
@@ -283,8 +290,8 @@ def model_info():
             "Model predictions depend on the availability and quality of Phase 2/3 environmental datasets.",
             "Predicted probability is not a calibrated risk score unless explicitly validated.",
         ]),
-        "datasets": dataset_meta.get("sources", []),
-        "training_records": dataset_meta.get("number_of_records", 0),
+        "datasets": datasets,
+        "training_records": model_meta.get("training_record_count", 0),
         "missing_requirements": model_meta.get("missing_requirements", []),
     })
 

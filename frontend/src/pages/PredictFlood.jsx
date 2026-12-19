@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Droplets, Loader2 } from "lucide-react";
-import { predictFlood } from "../services/api";
+import { getModelStatus, predictFlood } from "../services/api";
 
 const INITIAL_FORM = {
   rainfall: "",
@@ -17,6 +17,15 @@ export default function PredictFlood() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [modelStatus, setModelStatus] = useState(null);
+
+  useEffect(() => {
+    getModelStatus()
+      .then((response) => setModelStatus(response.data))
+      .catch(() => setModelStatus({ models_trained: false, training_status: "unknown" }));
+  }, []);
+
+  const modelBlocked = modelStatus?.models_trained !== true;
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -24,6 +33,10 @@ export default function PredictFlood() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (modelBlocked) {
+      setError("Prediction is unavailable because no trained Phase 3 model exists.");
+      return;
+    }
     setError("");
     setResult(null);
 
@@ -66,9 +79,18 @@ export default function PredictFlood() {
       <div>
         <h2 className="text-2xl font-bold text-slate-900">Flood Prediction</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Enter environmental parameters to run the trained Phase 3 ML model.
+          Predictions are disabled until a verified trained Phase 3 ML model is available.
         </p>
       </div>
+
+      {modelBlocked && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <p className="font-semibold">No trained model is available</p>
+          <p className="mt-1">
+            This page does not use an invented fallback as an ML result. Add a valid model-ready dataset and run Phase 3 training.
+          </p>
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit}
@@ -187,7 +209,7 @@ export default function PredictFlood() {
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || modelBlocked}
           className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
         >
           {loading ? (

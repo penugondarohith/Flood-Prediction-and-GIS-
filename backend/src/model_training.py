@@ -68,14 +68,22 @@ def load_model_dataset(path: Path) -> pd.DataFrame:
 
 def validate_training_data(frame: pd.DataFrame) -> TrainingData:
     missing_features = [feature for feature in FEATURE_ORDER if feature not in frame.columns]
-    available_features = [feature for feature in FEATURE_ORDER if feature in frame.columns]
-    if not available_features:
-        raise TrainingBlockedError("No approved environmental feature columns are available.")
+    if missing_features:
+        raise TrainingBlockedError(
+            "Matched environmental feature columns are missing: " + ", ".join(missing_features)
+        )
+    available_features = list(FEATURE_ORDER)
     if TARGET_COLUMN not in frame.columns:
         raise TrainingBlockedError("Target column 'flood' is missing.")
-    if missing_features:
-        # Missing environmental columns are not invented; available columns are used.
-        pass
+    missing_coordinates = [column for column in ("latitude", "longitude") if column not in frame.columns]
+    if missing_coordinates:
+        raise TrainingBlockedError(
+            "Valid geospatial training coordinates are missing: " + ", ".join(missing_coordinates)
+        )
+    coordinates = frame.loc[frame.index, ["latitude", "longitude"]].apply(pd.to_numeric, errors="coerce")
+    valid_coordinates = coordinates["latitude"].between(-90, 90) & coordinates["longitude"].between(-180, 180)
+    if not valid_coordinates.all():
+        raise TrainingBlockedError("Valid geospatial training coordinates are required for every model observation.")
     clean = frame[available_features + [TARGET_COLUMN]].copy()
     clean = clean.apply(pd.to_numeric, errors="coerce").dropna()
     labels = clean[TARGET_COLUMN]

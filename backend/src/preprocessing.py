@@ -216,12 +216,27 @@ def run_preprocessing(raw_dir: Path, output_dir: Path, report_path: Path) -> dic
     features.to_csv(output_dir / "flood_features.csv", index=False)
     if coordinate_details["status"] == "available" and {"latitude", "longitude"}.issubset(cleaned.columns):
         points_from_frame(cleaned).to_file(output_dir / "flood_locations.geojson", driver="GeoJSON")
+    complete_feature_names = set(("rainfall", "elevation", "slope", "river_distance"))
+    complete_features = complete_feature_names.issubset(feature_columns)
+    has_coordinates = coordinate_details["status"] == "available"
     if target is not None and len(features) == len(target):
         target.to_frame().to_csv(output_dir / "flood_target.csv", index=False)
-        model_frame = features.copy()
-        model_frame["flood"] = target.to_numpy()
-        model_frame.to_csv(output_dir / "flood_model_dataset.csv", index=False)
-        result["status"] = "ready_for_modeling"
+        if complete_features and has_coordinates:
+            model_frame = features[["rainfall", "elevation", "slope", "river_distance"]].copy()
+            model_frame["latitude"] = pd.to_numeric(cleaned["latitude"], errors="coerce")
+            model_frame["longitude"] = pd.to_numeric(cleaned["longitude"], errors="coerce")
+            model_frame["flood"] = target.to_numpy()
+            model_frame = model_frame.dropna()
+            if model_frame["flood"].nunique() == 2:
+                model_frame.to_csv(output_dir / "flood_model_dataset.csv", index=False)
+                result["status"] = "ready_for_modeling"
+            else:
+                result["warnings"].append("Both binary flood classes (0 and 1) are required before model training.")
+        else:
+            result["warnings"].append(
+                "Matched rainfall/elevation/slope/river-distance features and valid coordinates are required "
+                "before model training."
+            )
     else:
         result["warnings"].append("A valid binary target and aligned observations are required before model training.")
     _write_metadata(output_dir, result)

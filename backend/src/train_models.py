@@ -31,7 +31,17 @@ if __name__ == "__main__":
         metadata = train_and_save(DATASET_PATH, MODELS_DIR, REPORTS_DIR)
     except TrainingBlockedError as error:
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
-        status = {"training_status": "blocked", "reason": str(error), "dataset_source": str(DATASET_PATH)}
+        status = {
+            "training_status": "blocked",
+            "reason": str(error),
+            "dataset_source": str(DATASET_PATH),
+            "missing_requirements": [
+                "Explicit binary flood target",
+                "Matched rainfall and elevation features",
+                "River-distance feature",
+                "Valid geospatial training coordinates",
+            ],
+        }
         (MODELS_DIR / "model_training_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
         print(json.dumps(status, indent=2))
     else:
