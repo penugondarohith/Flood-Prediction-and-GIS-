@@ -1,13 +1,11 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const FloodMap = lazy(() => import("./pages/FloodMap"));
 const PredictFlood = lazy(() => import("./pages/PredictFlood"));
 const Analytics = lazy(() => import("./pages/Analytics"));
-const PredictionHistory = lazy(() => import("./pages/PredictionHistory"));
-const ModelInfo = lazy(() => import("./pages/ModelInfo"));
 const MonitoringAlerts = lazy(() => import("./pages/MonitoringAlerts"));
 const HistoricalReports = lazy(() => import("./pages/HistoricalReports"));
 const DisasterResponse = lazy(() => import("./pages/DisasterResponse"));
@@ -29,9 +27,8 @@ export default function App() {
           <Route path="/monitoring" element={<MonitoringAlerts />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/historical" element={<HistoricalReports />} />
-          <Route path="/history" element={<PredictionHistory />} />
-          <Route path="/model-info" element={<ModelInfo />} />
           <Route path="/response" element={<DisasterResponse />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
     </Layout>

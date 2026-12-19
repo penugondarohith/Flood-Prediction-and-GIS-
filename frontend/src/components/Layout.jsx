@@ -4,10 +4,8 @@ import {
   Activity,
   BarChart3,
   Bell,
-  Clock,
   Droplets,
   FileSpreadsheet,
-  Info,
   LayoutDashboard,
   Map,
   Menu,
@@ -24,8 +22,6 @@ const NAV_ITEMS = [
   { to: "/response", label: "Disaster Response", icon: ShieldAlert },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/historical", label: "Historical & Reports", icon: FileSpreadsheet },
-  { to: "/history", label: "Prediction History", icon: Clock },
-  { to: "/model-info", label: "About / Model Info", icon: Info },
 ];
 
 export default function Layout({ children }) {
