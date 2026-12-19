@@ -48,3 +48,5 @@ backend/database/weather_cache.db
 backend/database/weather_cache.db-journal
 backend/database/weather_cache.db-wal
 backend/database/weather_cache.db-shm
+
+.vercel

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
+import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
 import { AlertCircle } from "lucide-react";
 import { getFloodLocations } from "../services/api";
 
@@ -20,12 +20,23 @@ function getMarkerColor(props) {
   return "#2563eb";
 }
 
+function MapFocus({ coordinates, zoom = 9 }) {
+  const map = useMap();
+  useEffect(() => {
+    if (coordinates) {
+      map.flyTo([coordinates[1], coordinates[0]], zoom, { duration: 0.8 });
+    }
+  }, [coordinates, map, zoom]);
+  return null;
+}
+
 export default function FloodMap() {
   const [geo, setGeo] = useState(null);
   const [riskFilter, setRiskFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedCoordinates, setSelectedCoordinates] = useState(null);
 
   useEffect(() => {
     getFloodLocations()
@@ -41,8 +52,12 @@ export default function FloodMap() {
     const normalizedSearch = search.trim().toLowerCase();
     return features.filter((feature) => {
       const props = feature.properties || {};
-      const risk = String(props.risk_category || "").toLowerCase();
-      const matchesRisk = riskFilter === "all" || risk === riskFilter;
+      const risk = String(props.risk_category || props.observed_flood_area_category || "")
+        .toLowerCase()
+        .trim()
+        .replace(/_/g, " ");
+      const filterRisk = riskFilter.replace(/_/g, " ");
+      const matchesRisk = riskFilter === "all" || risk === filterRisk;
       const searchable = [
         props.location_name,
         props.location_identifier,
@@ -57,6 +72,40 @@ export default function FloodMap() {
       return matchesRisk && matchesSearch;
     });
   }, [geo, riskFilter, search]);
+
+  const searchCoordinates = useMemo(() => {
+    if (!geo || !search) return null;
+    const feature = geo.features.find((feat) => {
+      const props = feat.properties || {};
+      const searchable = [
+        props.location_name,
+        props.location_identifier,
+        props.district,
+        props.state,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return searchable.includes(search.trim().toLowerCase());
+    });
+    return feature ? feature.geometry.coordinates : null;
+  }, [geo, search]);
+
+  const searchMatches = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return [];
+    return (geo?.features || []).filter((feature) => {
+      const props = feature.properties || {};
+      const searchable = [
+        props.location_name,
+        props.district_name,
+        props.location_identifier,
+        props.district,
+        props.state,
+      ].filter(Boolean).join(" ").toLowerCase();
+      return searchable.includes(term);
+    }).slice(0, 8);
+  }, [geo, search]);
 
   return (
     <div className="space-y-4">
@@ -89,7 +138,7 @@ export default function FloodMap() {
           </select>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
           <label
             className="text-xs font-medium text-slate-600"
             htmlFor="locationSearch"
@@ -103,7 +152,67 @@ export default function FloodMap() {
             onChange={(event) => setSearch(event.target.value)}
             placeholder="District or location"
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700"
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && searchMatches.length > 0) {
+                event.preventDefault();
+                const first = searchMatches[0];
+                setSearch(first.properties?.location_name || search);
+                setSelectedCoordinates(first.geometry?.coordinates || null);
+              }
+            }}
           />
+          {search && searchMatches.length > 0 && (
+            <div className="absolute top-full left-0 z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+              {searchMatches.map((match, idx) => {
+                const props = match.properties || {};
+                const locationName = props.location_name || `Location #${idx + 1}`;
+                const districtName = props.district || "";
+                const stateName = props.state || "";
+                const riskCategory = props.risk_category || "";
+                const floodProbability = props.flood_probability;
+
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => {
+                      setSearch(locationName);
+                      setSelectedCoordinates(match.geometry.coordinates);
+                    }}
+                    className="cursor-pointer select-none border-b border-slate-200 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    <div className="font-medium text-slate-900">{locationName}</div>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {districtName && (
+                        <span className="rounded-full bg-slate-100 px-3 py-1.5 font-medium text-slate-700">
+                          {districtName}
+                        </span>
+                      )}
+                      {stateName && (
+                        <span className="rounded-full bg-slate-100 px-3 py-1.5 font-medium text-slate-700">
+                          {stateName}
+                        </span>
+                      )}
+                      {riskCategory && (
+                        <span className="rounded-full bg-slate-100 px-3 py-1.5 font-medium text-slate-700">
+                          {riskCategory}
+                        </span>
+                      )}
+                      {floodProbability !== undefined && (
+                        <span className="rounded-full bg-slate-100 px-3 py-1.5 font-medium text-slate-700">
+                          {(floodProbability * 100).toFixed(1)}% Probability
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {search && searchMatches.length === 0 && (
+            <div className="absolute top-full left-0 z-10 mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 shadow-lg">
+              No matching district location found.
+            </div>
+          )}
         </div>
       </div>
 
@@ -158,12 +267,6 @@ export default function FloodMap() {
                       <p>
                         Coords: {lat.toFixed(4)}, {lon.toFixed(4)}
                       </p>
-                      <p>
-                        Predicted Class:{" "}
-                        <strong>
-                          {props.predicted_class === 1 ? "Flood" : "No Flood"}
-                        </strong>
-                      </p>
                       {props.flood_probability !== undefined && (
                         <p>
                           Probability: {(props.flood_probability * 100).toFixed(1)}%
@@ -172,11 +275,21 @@ export default function FloodMap() {
                       {props.risk_category && (
                         <p>Risk Category: {props.risk_category}</p>
                       )}
+                      {props.observed_flood_area_percent !== undefined && (
+                        <p>Observed Flooded Area: {props.observed_flood_area_percent.toFixed(2)}%</p>
+                      )}
+                      {props.Population !== undefined && (
+                        <p>Population: {props.Population.toLocaleString()}</p>
+                      )}
+                      {props.data_type === "observed_district_flood_area" && (
+                        <p><strong>Data:</strong> Observed district flooded area</p>
+                      )}
                     </div>
                   </Popup>
                 </CircleMarker>
               );
             })}
+            <MapFocus coordinates={selectedCoordinates} />
           </MapContainer>
         </div>
 
