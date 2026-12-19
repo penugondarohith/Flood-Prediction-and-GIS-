@@ -104,9 +104,13 @@ export default function MonitoringAlerts() {
       .then((r) => setWeather(r.data))
       .catch(async (err) => {
         try {
-          const direct = await fetchDirectOpenMeteo(Number(lat), Number(lon));
-          setWeather(direct);
-          setWeatherErr("");
+          fetchDirectOpenMeteo(Number(lat), Number(lon))
+            .then((direct) => {
+              setWeather(direct);
+              setWeatherErr("");
+              setWeatherLoading(false);
+            })
+            .catch(() => {});
         } catch {
           const data = err.response?.data;
           setWeatherErr(data?.error || "Weather API unavailable. No cached weather observation is available.");
