@@ -13,7 +13,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from .data_loader import load_all_datasets
+from .data_loader import load_all_datasets, load_dataset
 from .geo_processing import points_from_frame, validate_coordinates
 
 
@@ -131,6 +131,30 @@ def _json_safe(value: Any) -> Any:
 
 def run_preprocessing(raw_dir: Path, output_dir: Path, report_path: Path) -> dict[str, Any]:
     frames, inspections = load_all_datasets(raw_dir)
+    if not frames:
+        project_root = output_dir.parents[2]
+        for source_name in (
+            "India_Flood_Inventory_v3.csv",
+            "District_FloodedArea.csv",
+            "District_FloodImpact.csv",
+            "POWER_Regional_Daily_20250101_20251231.csv",
+        ):
+            source_path = project_root / source_name
+            if not source_path.is_file():
+                continue
+            try:
+                frame = load_dataset(source_path)
+                frames[str(source_path)] = frame
+                inspections.append({
+                    "file": str(source_path),
+                    "format": source_path.suffix.lower().lstrip("."),
+                    "rows": int(frame.shape[0]),
+                    "columns": int(frame.shape[1]),
+                    "column_names": [str(column) for column in frame.columns],
+                    "data_types": {str(key): str(value) for key, value in frame.dtypes.items()},
+                })
+            except Exception as error:
+                inspections.append({"file": str(source_path), "error": f"{type(error).__name__}: {error}"})
     source_file, source_frame = choose_primary_frame(frames)
     output_dir.mkdir(parents=True, exist_ok=True)
     result: dict[str, Any] = {
@@ -168,6 +192,22 @@ def run_preprocessing(raw_dir: Path, output_dir: Path, report_path: Path) -> dic
     result["coordinate_validation"] = coordinate_details
     feature_columns = identify_features(cleaned)
     result["available_features"] = list(feature_columns)
+    missing_requirements = {
+        "elevation": not any((output_dir.parent.parent / name).exists() for name in ("elevation.csv", "dem.csv", "Copernicus_DEM.tif")),
+        "river_distance": not any((output_dir.parent.parent / name).exists() for name in ("hydrorivers.geojson", "HydroRIVERS.gpkg", "river_distance.csv")),
+        "valid_coordinates": coordinate_details["status"] != "available",
+        "trained_model": not (output_dir.parent / "models" / "best_model.pkl").exists(),
+    }
+    if "rainfall" not in feature_columns:
+        result["warnings"].append("Matched rainfall records aligned with flood observations are unavailable; the current POWER file contains precipitable water, not a daily rainfall feature.")
+    if missing_requirements["elevation"]:
+        result["warnings"].append("Elevation/Copernicus DEM data is unavailable.")
+    if missing_requirements["river_distance"]:
+        result["warnings"].append("HydroRIVERS or river-distance data is unavailable.")
+    if missing_requirements["valid_coordinates"]:
+        result["warnings"].append("No valid WGS84 latitude/longitude records remain in the available flood inventory.")
+    if missing_requirements["trained_model"]:
+        result["warnings"].append("No trained Phase 3 model artifact is available; GeoJSON predictions cannot be generated from an ML model.")
     features = prepare_numeric_features(cleaned, feature_columns)
     target, target_details = prepare_target(cleaned, identify_target(cleaned))
     result["target"] = target_details

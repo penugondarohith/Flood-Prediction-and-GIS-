@@ -5,9 +5,11 @@ import { getFloodLocations } from "../services/api";
 
 const RISK_COLORS = {
   low: "#16a34a",
-  moderate: "#d97706",
-  medium: "#d97706",
-  high: "#dc2626",
+  moderate: "#eab308",
+  medium: "#eab308",
+  high: "#f97316",
+  very_high: "#dc2626",
+  "very high": "#dc2626",
 };
 
 function getMarkerColor(props) {
@@ -21,6 +23,7 @@ function getMarkerColor(props) {
 export default function FloodMap() {
   const [geo, setGeo] = useState(null);
   const [riskFilter, setRiskFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -35,12 +38,25 @@ export default function FloodMap() {
 
   const filteredFeatures = useMemo(() => {
     const features = geo?.features || [];
-    if (riskFilter === "all") return features;
-    return features.filter(
-      (f) =>
-        String(f.properties?.risk_category || "").toLowerCase() === riskFilter
-    );
-  }, [geo, riskFilter]);
+    const normalizedSearch = search.trim().toLowerCase();
+    return features.filter((feature) => {
+      const props = feature.properties || {};
+      const risk = String(props.risk_category || "").toLowerCase();
+      const matchesRisk = riskFilter === "all" || risk === riskFilter;
+      const searchable = [
+        props.location_name,
+        props.location_identifier,
+        props.district,
+        props.state,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const matchesSearch =
+        !normalizedSearch || searchable.includes(normalizedSearch);
+      return matchesRisk && matchesSearch;
+    });
+  }, [geo, riskFilter, search]);
 
   return (
     <div className="space-y-4">
@@ -53,7 +69,10 @@ export default function FloodMap() {
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="text-xs font-medium text-slate-600" htmlFor="riskFilter">
+          <label
+            className="text-xs font-medium text-slate-600"
+            htmlFor="riskFilter"
+          >
             Filter Risk:
           </label>
           <select
@@ -66,7 +85,25 @@ export default function FloodMap() {
             <option value="low">Low Risk</option>
             <option value="moderate">Moderate Risk</option>
             <option value="high">High Risk</option>
+            <option value="very_high">Very High Risk</option>
           </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label
+            className="text-xs font-medium text-slate-600"
+            htmlFor="locationSearch"
+          >
+            Search Location:
+          </label>
+          <input
+            id="locationSearch"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="District or location"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700"
+          />
         </div>
       </div>
 
@@ -82,7 +119,8 @@ export default function FloodMap() {
           <div>
             <p className="font-semibold">No GeoJSON Prediction Data Available</p>
             <p className="mt-0.5 text-xs">
-              {geo?.message || "Run Phase 3 geospatial prediction generation to populate map markers."}
+              {geo?.message ||
+                "Run Phase 3 geospatial prediction generation to populate map markers."}
             </p>
           </div>
         </div>
@@ -117,7 +155,9 @@ export default function FloodMap() {
                       <p className="font-semibold text-slate-900">
                         {props.location_name || `Location #${idx + 1}`}
                       </p>
-                      <p>Coords: {lat.toFixed(4)}, {lon.toFixed(4)}</p>
+                      <p>
+                        Coords: {lat.toFixed(4)}, {lon.toFixed(4)}
+                      </p>
                       <p>
                         Predicted Class:{" "}
                         <strong>
@@ -144,16 +184,17 @@ export default function FloodMap() {
         <div className="flex flex-wrap items-center gap-6 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
           <span className="font-semibold">Legend:</span>
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-emerald-600" /> Low Risk / No Flood
+            <span className="h-3 w-3 rounded-full bg-emerald-600" /> Low Risk /
+            No Flood
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-full bg-amber-600" /> Moderate Risk
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-red-600" /> High Risk / Flood
+            <span className="h-3 w-3 rounded-full bg-orange-500" /> High Risk
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-blue-600" /> Unclassified
+            <span className="h-3 w-3 rounded-full bg-red-600" /> Very High Risk
           </span>
         </div>
       </div>

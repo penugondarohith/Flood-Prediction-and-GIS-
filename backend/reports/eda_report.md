@@ -2,7 +2,7 @@
 
 ## Dataset overview
 
-- Source selected: C:\Users\prasa\Downloads\NXT WAVE\Flood detection\backend\data\raw\flood_inventory\India_Flood_Inventory_v3.csv
+- Source selected: C:\Users\VvidyasagarM\Downloads\Flood-Prediction-and-GIS--main\Flood-Prediction-and-GIS--main\India_Flood_Inventory_v3.csv
 - Raw records: 916
 - Processed records: 916
 - Preparation status: blocked_for_training
@@ -27,6 +27,11 @@ None identified from available files.
 
 - Filtered State to Assam records for the configured study region.
 - Coordinate columns were present but no valid WGS84 coordinates remained.
+- Matched rainfall records aligned with flood observations are unavailable; the current POWER file contains precipitable water, not a daily rainfall feature.
+- Elevation/Copernicus DEM data is unavailable.
+- HydroRIVERS or river-distance data is unavailable.
+- No valid WGS84 latitude/longitude records remain in the available flood inventory.
+- No trained Phase 3 model artifact is available; GeoJSON predictions cannot be generated from an ML model.
 - A valid binary target and aligned observations are required before model training.
 
 No binary model dataset is exported unless an explicit valid flood target is present. Absence of a historical flood record is not treated as a non-flood observation.

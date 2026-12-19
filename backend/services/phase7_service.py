@@ -184,6 +184,17 @@ def run_manual_pipeline() -> dict[str, Any]:
         path for path in RAW_DATA_DIR.rglob("*")
         if path.is_file() and path.name != ".gitkeep"
     ]
+    project_root = RAW_DATA_DIR.parents[2]
+    known_project_sources = (
+        "India_Flood_Inventory_v3.csv",
+        "District_FloodedArea.csv",
+        "District_FloodImpact.csv",
+        "POWER_Regional_Daily_20250101_20251231.csv",
+    )
+    raw_files.extend(
+        project_root / name for name in known_project_sources
+        if (project_root / name).is_file()
+    )
     processed_files = sorted(
         path.name for path in PROCESSED_DATA_DIR.iterdir()
         if path.is_file()
