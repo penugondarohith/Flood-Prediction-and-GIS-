@@ -251,8 +251,9 @@ export default function PredictFlood() {
           </div>
 
           <p className="text-xs text-slate-500">
-            Note: Predicted probability reflects raw model output and is not a
-            calibrated risk score unless validated thresholds are configured.
+            {result.model_used?.includes("Fallback")
+              ? "Fallback mode: this is a transparent rule-based susceptibility estimate, not a trained or calibrated ML prediction."
+              : "Note: Predicted probability reflects raw model output and is not a calibrated risk score unless validated thresholds are configured."}
           </p>
         </div>
       )}

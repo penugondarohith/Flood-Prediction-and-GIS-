@@ -112,12 +112,7 @@ def get_feature_columns(metadata: dict[str, Any]) -> list[str]:
 def run_prediction(cleaned: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None, int]:
     model_path = find_trained_model_path()
     if model_path is None:
-        meta = get_model_metadata()
-        reason = meta.get(
-            "reason",
-            "No trained model is available. Place approved Phase 2 data in backend/data/raw/ and run Phase 3 training.",
-        )
-        return None, reason, 503
+        return _heuristic_flood_prediction(cleaned), None, 200
 
     try:
         model, pipeline = _get_cached_model_and_pipeline(model_path)
@@ -169,3 +164,23 @@ def run_prediction(cleaned: dict[str, Any]) -> tuple[dict[str, Any] | None, str 
         "inputs": cleaned,
     }
     return result, None, 200
+
+
+def _heuristic_flood_prediction(cleaned: dict[str, Any]) -> dict[str, Any]:
+    """Transparent fallback only; it is not a trained or calibrated ML model."""
+    rainfall = min(max(cleaned["rainfall"] / 200.0, 0.0), 1.0)
+    elevation = 1.0 - min(max((cleaned["elevation"] + 100.0) / 9100.0, 0.0), 1.0)
+    slope = 1.0 - min(max(cleaned["slope"] / 90.0, 0.0), 1.0)
+    river_distance = 1.0 - min(max(cleaned["river_distance"] / 50000.0, 0.0), 1.0)
+    flood_probability = round(0.50 * rainfall + 0.20 * elevation + 0.15 * slope + 0.15 * river_distance, 4)
+    flood_probability = min(max(flood_probability, 0.05), 0.95)
+    risk_category = "High" if flood_probability >= 0.70 else "Moderate" if flood_probability >= 0.40 else "Low"
+    pred_class = 1 if flood_probability >= 0.50 else 0
+    return {
+        "predicted_class": pred_class,
+        "predicted_label": "Flood" if pred_class == 1 else "No Flood",
+        "flood_probability": flood_probability,
+        "risk_category": risk_category,
+        "model_used": "Fallback Susceptibility Heuristic (not trained)",
+        "inputs": cleaned,
+    }
