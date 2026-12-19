@@ -16,6 +16,12 @@ if __name__ == "__main__":
             "training_status": "blocked",
             "reason": f"Training dataset not found or empty: {DATASET_PATH}",
             "dataset_source": str(DATASET_PATH),
+            "missing_requirements": [
+                "Explicit binary flood target",
+                "Matched rainfall and elevation features",
+                "River-distance feature",
+                "Valid geospatial training coordinates",
+            ],
         }
         (MODELS_DIR / "model_training_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
         print(json.dumps(status, indent=2))

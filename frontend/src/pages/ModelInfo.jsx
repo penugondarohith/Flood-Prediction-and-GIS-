@@ -50,9 +50,17 @@ export default function ModelInfo() {
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
             <p className="font-semibold">
-              Model Training Status: {info?.training_status || "unknown"}
+              Model Training{" "}
+              {info?.training_status === "blocked"
+                ? "Blocked"
+                : info?.training_status || "Unknown"}
             </p>
             <p className="mt-0.5 text-xs">{info?.reason}</p>
+            {info?.missing_requirements?.length > 0 && (
+              <ul className="mt-2 list-disc pl-5 text-xs space-y-1">
+                {info.missing_requirements.map((item, idx) => <li key={idx}>{item}</li>)}
+              </ul>
+            )}
           </div>
         </div>
       )}

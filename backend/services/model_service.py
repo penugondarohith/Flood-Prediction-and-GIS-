@@ -51,7 +51,25 @@ def get_model_metadata() -> dict[str, Any]:
     metadata = read_json_safe(MODELS_DIR / "model_metadata.json")
     if metadata:
         return metadata
-    return read_json_safe(MODELS_DIR / "model_training_status.json")
+    status = read_json_safe(MODELS_DIR / "model_training_status.json")
+    if status:
+        return status
+    dataset_path = PROCESSED_DATA_DIR / "flood_model_dataset.csv"
+    if not dataset_path.exists():
+        return {
+            "training_status": "blocked",
+            "reason": "Phase 3 training is blocked: no model-ready dataset with an explicit binary flood target and matched environmental features is available.",
+            "missing_requirements": [
+                "Explicit binary flood target",
+                "Matched rainfall and elevation features",
+                "River-distance feature",
+                "Valid geospatial training coordinates",
+            ],
+        }
+    return {
+        "training_status": "blocked",
+        "reason": "Model training has not produced a trained artifact.",
+    }
 
 
 def find_trained_model_path() -> Path | None:

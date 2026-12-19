@@ -285,6 +285,7 @@ def model_info():
         ]),
         "datasets": dataset_meta.get("sources", []),
         "training_records": dataset_meta.get("number_of_records", 0),
+        "missing_requirements": model_meta.get("missing_requirements", []),
     })
 
 
@@ -519,6 +520,19 @@ def routes_plan():
         return jsonify({"error": "Valid 'start_lat', 'start_lon', 'end_lat', 'end_lon' are required."}), 400
     data, status = plan_evacuation_route(slat, slon, elat, elon)
     return jsonify(data), status
+
+
+@app.after_request
+def add_cors_headers(response):
+    origin = request.headers.get("Origin")
+    if origin:
+        response.headers["Access-Control-Allow-Origin"] = origin
+    else:
+        response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Vary"] = "Origin"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    return response
 
 
 if __name__ == "__main__":
