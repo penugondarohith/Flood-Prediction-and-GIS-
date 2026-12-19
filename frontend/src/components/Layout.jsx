@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   Map,
   Menu,
-  Satellite,
   ShieldAlert,
   X,
 } from "lucide-react";
@@ -22,7 +21,6 @@ const NAV_ITEMS = [
   { to: "/map", label: "Flood Risk Map", icon: Map },
   { to: "/predict", label: "Flood Prediction", icon: Droplets },
   { to: "/monitoring", label: "Monitoring & Alerts", icon: Bell },
-  { to: "/satellite", label: "Satellite & Decision", icon: Satellite },
   { to: "/response", label: "Disaster Response", icon: ShieldAlert },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/historical", label: "Historical & Reports", icon: FileSpreadsheet },

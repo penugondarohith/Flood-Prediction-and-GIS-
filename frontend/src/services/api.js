@@ -46,15 +46,10 @@ export const explainPrediction = (payload) =>
 export const getHistoricalFloods = () => api.get("/api/historical-floods");
 
 // Phase 7 endpoints
-export const getSatelliteAvailability = (lat = 26.1445, lon = 91.7362) =>
-  api.get("/api/satellite/availability", { params: { lat, lon } });
-export const getFloodExtent = () => api.get("/api/flood-extent");
 export const getEnvironmentalData = (lat = 26.1445, lon = 91.7362) =>
   api.get("/api/environmental-data", { params: { lat, lon } });
 export const getImpactAssessment = (lat = 26.1445, lon = 91.7362) =>
   api.get("/api/impact-assessment", { params: { lat, lon } });
-export const generateDecisionSupport = (latitude = 26.1445, longitude = 91.7362) =>
-  api.post("/api/decision-support", { latitude, longitude });
 export const getPipelineStatus = () => api.get("/api/pipeline/status");
 export const runManualPipeline = () => api.post("/api/pipeline/run");
 

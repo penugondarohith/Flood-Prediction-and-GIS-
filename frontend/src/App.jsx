@@ -10,7 +10,6 @@ const PredictionHistory = lazy(() => import("./pages/PredictionHistory"));
 const ModelInfo = lazy(() => import("./pages/ModelInfo"));
 const MonitoringAlerts = lazy(() => import("./pages/MonitoringAlerts"));
 const HistoricalReports = lazy(() => import("./pages/HistoricalReports"));
-const SatelliteIntelligence = lazy(() => import("./pages/SatelliteIntelligence"));
 const DisasterResponse = lazy(() => import("./pages/DisasterResponse"));
 
 export default function App() {
@@ -28,12 +27,11 @@ export default function App() {
           <Route path="/map" element={<FloodMap />} />
           <Route path="/predict" element={<PredictFlood />} />
           <Route path="/monitoring" element={<MonitoringAlerts />} />
-          <Route path="/satellite" element={<SatelliteIntelligence />} />
-          <Route path="/response" element={<DisasterResponse />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/historical" element={<HistoricalReports />} />
           <Route path="/history" element={<PredictionHistory />} />
           <Route path="/model-info" element={<ModelInfo />} />
+          <Route path="/response" element={<DisasterResponse />} />
         </Routes>
       </Suspense>
     </Layout>
