@@ -1,0 +1,215 @@
+{
+  "discovered_dataset_files": [
+    {
+      "file": "C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\data\\raw\\flood_inventory\\District_FloodedArea.csv",
+      "format": "csv",
+      "rows": 732,
+      "columns": 4,
+      "column_names": [
+        "Dist_Name",
+        "Percent_Flooded_Area",
+        "Parmanent_Water",
+        "Corrected_Percent_Flooded_Area"
+      ],
+      "data_types": {
+        "Dist_Name": "str",
+        "Percent_Flooded_Area": "float64",
+        "Parmanent_Water": "float64",
+        "Corrected_Percent_Flooded_Area": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\data\\raw\\flood_inventory\\District_FloodImpact.csv",
+      "format": "csv",
+      "rows": 732,
+      "columns": 5,
+      "column_names": [
+        "Dist_Name",
+        "Human_fatality",
+        "Human_injured",
+        "Population",
+        "Mean_Flood_Duration"
+      ],
+      "data_types": {
+        "Dist_Name": "str",
+        "Human_fatality": "int64",
+        "Human_injured": "int64",
+        "Population": "int64",
+        "Mean_Flood_Duration": "float64"
+      },
+      "missing_values": {
+        "Mean_Flood_Duration": 11
+      },
+      "missing_percentages": {
+        "Mean_Flood_Duration": 1.503
+      },
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\data\\raw\\flood_inventory\\India_Flood_Inventory_v3.csv",
+      "format": "csv",
+      "rows": 6876,
+      "columns": 23,
+      "column_names": [
+        "Unnamed: 0",
+        "UEI",
+        "Start Date",
+        "End Date",
+        "Duration(Days)",
+        "Main Cause",
+        "Location",
+        "Districts",
+        "State",
+        "Latitude",
+        "Longitude",
+        "Severity",
+        "Area Affected",
+        "Human fatality",
+        "Human injured",
+        "Human Displaced",
+        "Animal Fatality",
+        "Description of Casualties/injured",
+        "Extent of damage ",
+        "Event Source",
+        "Event Souce ID",
+        "District_LGD_Codes",
+        "State_Codes"
+      ],
+      "data_types": {
+        "Unnamed: 0": "int64",
+        "UEI": "str",
+        "Start Date": "str",
+        "End Date": "str",
+        "Duration(Days)": "float64",
+        "Main Cause": "str",
+        "Location": "float64",
+        "Districts": "str",
+        "State": "str",
+        "Latitude": "float64",
+        "Longitude": "float64",
+        "Severity": "float64",
+        "Area Affected": "float64",
+        "Human fatality": "float64",
+        "Human injured": "float64",
+        "Human Displaced": "str",
+        "Animal Fatality": "str",
+        "Description of Casualties/injured": "str",
+        "Extent of damage ": "str",
+        "Event Source": "str",
+        "Event Souce ID": "float64",
+        "District_LGD_Codes": "str",
+        "State_Codes": "str"
+      },
+      "missing_values": {
+        "Start Date": 20,
+        "End Date": 20,
+        "Duration(Days)": 19,
+        "Main Cause": 31,
+        "Location": 6876,
+        "Districts": 59,
+        "Latitude": 6876,
+        "Longitude": 6876,
+        "Severity": 6876,
+        "Area Affected": 6876,
+        "Human fatality": 3106,
+        "Human injured": 5818,
+        "Human Displaced": 6754,
+        "Animal Fatality": 6305,
+        "Description of Casualties/injured": 3609,
+        "Extent of damage ": 3121,
+        "Event Souce ID": 6876,
+        "District_LGD_Codes": 304,
+        "State_Codes": 258
+      },
+      "missing_percentages": {
+        "Start Date": 0.291,
+        "End Date": 0.291,
+        "Duration(Days)": 0.276,
+        "Main Cause": 0.451,
+        "Location": 100.0,
+        "Districts": 0.858,
+        "Latitude": 100.0,
+        "Longitude": 100.0,
+        "Severity": 100.0,
+        "Area Affected": 100.0,
+        "Human fatality": 45.172,
+        "Human injured": 84.613,
+        "Human Displaced": 98.226,
+        "Animal Fatality": 91.696,
+        "Description of Casualties/injured": 52.487,
+        "Extent of damage ": 45.39,
+        "Event Souce ID": 100.0,
+        "District_LGD_Codes": 4.421,
+        "State_Codes": 3.752
+      },
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\data\\raw\\hydrorivers\\extracted\\HydroRIVERS_v10_as_shp\\HydroRIVERS_v10_as.shp",
+      "error": "AttributeError: partially initialized module 'pyproj' from 'C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\.venv\\Lib\\site-packages\\pyproj\\__init__.py' has no attribute 'network' (most likely due to a circular import)"
+    },
+    {
+      "file": "C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\data\\raw\\nasa_power\\POWER_Assam_PRECTOTCORR_20230101_20231231.csv",
+      "format": "csv",
+      "rows": 32850,
+      "columns": 5,
+      "column_names": [
+        "LAT",
+        "LON",
+        "YEAR",
+        "DOY",
+        "PRECTOTCORR"
+      ],
+      "data_types": {
+        "LAT": "float64",
+        "LON": "float64",
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PRECTOTCORR": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "C:\\Users\\prasa\\Downloads\\NXT WAVE\\Flood detection\\backend\\data\\raw\\nasa_power\\POWER_Regional_Daily_20250101_20251231.csv",
+      "format": "csv",
+      "rows": 10220,
+      "columns": 5,
+      "column_names": [
+        "LAT",
+        "LON",
+        "YEAR",
+        "DOY",
+        "PW"
+      ],
+      "data_types": {
+        "LAT": "float64",
+        "LON": "float64",
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PW": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    }
+  ],
+  "expected_sources": [
+    "India Flood Inventory",
+    "NASA POWER precipitation",
+    "Copernicus DEM",
+    "HydroRIVERS",
+    "ESA WorldCover"
+  ],
+  "raw_record_count": 916,
+  "missing_or_unavailable_sources": []
+}

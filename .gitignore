@@ -1,0 +1,45 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.pyd
+*.egg-info/
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Generated and temporary files
+*.log
+*.tmp
+*.temp
+backend/data/processed/*
+backend/models/*
+backend/notebooks/.ipynb_checkpoints/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Large raw geospatial datasets
+backend/data/raw/
+WORLDCOVER/
+HydroRIVERS_v10_as.gdb/
+*.tif
+*.shp
+*.dbf
+*.zip
+
+# SQLite database files
+backend/database/predictions.db
+backend/database/*.db-journal
+backend/database/*.db-wal
+backend/database/*.db-shm
