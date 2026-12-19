@@ -21,6 +21,7 @@ dist/
 *.tmp
 *.temp
 backend/data/processed/*
+!backend/data/processed/flood_locations.geojson
 backend/models/*
 backend/notebooks/.ipynb_checkpoints/
 

@@ -77,7 +77,7 @@ def get_dashboard_stats() -> dict[str, Any]:
         elif risk in ("moderate", "medium"):
             moderate_risk += 1
             flood_risk_count += 1
-        elif risk == "high":
+        elif risk in ("high", "very high", "very_high"):
             high_risk += 1
             flood_risk_count += 1
         elif pred_class == 1:
