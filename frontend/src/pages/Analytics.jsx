@@ -5,8 +5,6 @@ import {
   CartesianGrid,
   Legend,
   ResponsiveContainer,
-  Scatter,
-  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -66,7 +64,7 @@ export default function Analytics() {
           Analytics &amp; Visualization
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Distributions, environmental relationships, and model feature importance.
+          Flood and flood-risk distributions.
         </p>
       </div>
 
@@ -116,77 +114,6 @@ export default function Analytics() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard
-          title="Rainfall vs Flood Probability (%)"
-          empty={!data?.rainfall_vs_probability?.length}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="rainfall" name="Rainfall (mm/day)" />
-              <YAxis dataKey="probability" name="Probability (%)" />
-              <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-              <Scatter
-                name="Locations"
-                data={data?.rainfall_vs_probability || []}
-                fill="#2563eb"
-              />
-            </ScatterChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <ChartCard
-          title="Elevation vs Flood Probability (%)"
-          empty={!data?.elevation_vs_probability?.length}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="elevation" name="Elevation (m)" />
-              <YAxis dataKey="probability" name="Probability (%)" />
-              <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-              <Scatter
-                name="Locations"
-                data={data?.elevation_vs_probability || []}
-                fill="#16a34a"
-              />
-            </ScatterChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <ChartCard
-          title="River Distance vs Flood Probability (%)"
-          empty={!data?.river_distance_vs_probability?.length}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="river_distance" name="River Distance (m)" />
-              <YAxis dataKey="probability" name="Probability (%)" />
-              <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-              <Scatter
-                name="Locations"
-                data={data?.river_distance_vs_probability || []}
-                fill="#dc2626"
-              />
-            </ScatterChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <ChartCard
-          title="Model Feature Importance"
-          empty={!data?.feature_importance?.length}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data?.feature_importance || []} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis type="number" />
-              <YAxis dataKey="feature" type="category" width={110} />
-              <Tooltip />
-              <Bar dataKey="importance" fill="#0f172a" name="Importance" />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
       </div>
     </div>
   );
