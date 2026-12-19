@@ -25,7 +25,7 @@ The React client calls the Flask API. The backend keeps immutable source downloa
 ## Folder structure
 
 backend/
-  data/raw/          # original downloads; currently empty
+  data/raw/          # local source downloads; see docs/dataset_sources.md
   data/processed/    # generated data; Phase 2+
   models/            # trained models; Phase 2+
   notebooks/         # analysis notebooks
@@ -75,7 +75,7 @@ Phase 2 preprocessing, geospatial validation, EDA generation, processed-data met
 
     python -m src.run_preprocessing
 
-The current verified run is blocked for model training because the raw-data directory contains no source dataset files. See backend/reports/dataset_availability.json and backend/reports/eda_report.md. Once real downloads are placed in backend/data/raw/, rerun the command; it will never treat an absent flood record as a confirmed non-flood label.
+Model training remains blocked until source data provide georeferenced flood and confirmed non-flood observations with matched environmental features. See docs/dataset_sources.md for verified local data status and download instructions. The pipeline does not treat an absent flood record as a confirmed non-flood label.
 
 ## Phase 3 status
 
