@@ -22,11 +22,17 @@ def discover_raw_files(raw_dir: Path) -> list[Path]:
     """Return supported source files, excluding repository placeholders."""
     if not raw_dir.exists():
         return []
-    return sorted(
-        path for path in raw_dir.rglob("*")
-        if path.is_file() and path.name != ".gitkeep"
-        and (path.suffix.lower() in SUPPORTED_TABULAR or path.suffix.lower() in SUPPORTED_VECTOR)
-    )
+    files = []
+    for path in raw_dir.rglob("*"):
+        relative_path = path.relative_to(raw_dir)
+        if (
+            path.is_file()
+            and path.name != ".gitkeep"
+            and not any(part.startswith(".") for part in relative_path.parts)
+            and (path.suffix.lower() in SUPPORTED_TABULAR or path.suffix.lower() in SUPPORTED_VECTOR)
+        ):
+            files.append(path)
+    return sorted(files)
 
 
 def load_dataset(path: Path) -> pd.DataFrame:
@@ -53,10 +59,14 @@ def load_dataset(path: Path) -> pd.DataFrame:
     raise ValueError(f"Unsupported dataset format: {path.suffix}")
 
 
-def inspect_frame(path: Path, frame: pd.DataFrame) -> dict[str, Any]:
+def inspect_frame(path: Path, frame: pd.DataFrame, relative_to: Path | None = None) -> dict[str, Any]:
     missing = frame.isna().sum()
+    try:
+        display_path = path.relative_to(relative_to).as_posix() if relative_to else path.name
+    except ValueError:
+        display_path = path.name
     return {
-        "file": str(path),
+        "file": display_path,
         "format": path.suffix.lower().lstrip("."),
         "rows": int(frame.shape[0]),
         "columns": int(frame.shape[1]),
@@ -79,11 +89,12 @@ def load_all_datasets(raw_dir: Path) -> tuple[dict[str, pd.DataFrame], list[dict
     for path in discover_raw_files(raw_dir):
         try:
             frame = load_dataset(path)
-            frames[str(path)] = frame
-            inspections.append(inspect_frame(path, frame))
+            relative_path = path.relative_to(raw_dir).as_posix()
+            frames[relative_path] = frame
+            inspections.append(inspect_frame(path, frame, raw_dir))
         except Exception as error:
             inspections.append({
-                "file": str(path),
+                "file": path.relative_to(raw_dir).as_posix(),
                 "error": f"{type(error).__name__}: {error}",
             })
     return frames, inspections

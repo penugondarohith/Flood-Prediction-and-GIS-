@@ -105,7 +105,11 @@ def get_environmental_fusion_status(lat: float = 26.1445, lon: float = 91.7362) 
         "crs": "EPSG:4326 (WGS84)",
         "live_weather": weather,
         "raw_sources_present": raw_sources,
-        "unified_dataset_ready": (PROCESSED_DATA_DIR / "flood_model_dataset.csv").exists(),
+        "unified_dataset_ready": (
+            read_json_safe(PROCESSED_DATA_DIR / "dataset_metadata.json").get("data_preparation_status")
+            == "ready_for_modeling"
+            and (PROCESSED_DATA_DIR / "flood_model_dataset.csv").is_file()
+        ),
     }
 
 
@@ -183,7 +187,9 @@ def get_pipeline_status() -> dict[str, Any]:
 def run_manual_pipeline() -> dict[str, Any]:
     raw_files = [
         path for path in RAW_DATA_DIR.rglob("*")
-        if path.is_file() and path.name != ".gitkeep"
+        if path.is_file()
+        and path.name != ".gitkeep"
+        and not any(part.startswith(".") for part in path.relative_to(RAW_DATA_DIR).parts)
     ]
     project_root = RAW_DATA_DIR.parents[2]
     known_project_sources = (

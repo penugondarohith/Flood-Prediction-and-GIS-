@@ -42,19 +42,6 @@ def main() -> None:
     matched["geometry"] = matched.geometry.centroid
     matched = matched.to_crs(epsg=4326)
 
-    def observed_category(value: object) -> str:
-        try:
-            area = float(value)
-        except (TypeError, ValueError):
-            return "Low"
-        if area >= 5.0:
-            return "Very High"
-        if area >= 2.0:
-            return "High"
-        if area >= 1.0:
-            return "Moderate"
-        return "Low"
-
     point_output = matched[[
         "district", "state_name", "Dist_Name", "Percent_Flooded_Area",
         "Parmanent_Water", "Corrected_Percent_Flooded_Area", "Human_fatality",
@@ -66,8 +53,6 @@ def main() -> None:
     }).copy()
     point_output["location_identifier"] = point_output["location_name"].map(normalize_name)
     point_output["observed_flood_area_percent"] = point_output["Corrected_Percent_Flooded_Area"]
-    point_output["observed_flood_area_category"] = point_output["observed_flood_area_percent"].map(observed_category)
-    point_output["risk_category"] = point_output["observed_flood_area_category"]
     point_output["data_type"] = "observed_district_flood_area"
     point_output.to_file(PROCESSED_DIR / "flood_locations.geojson", driver="GeoJSON")
 

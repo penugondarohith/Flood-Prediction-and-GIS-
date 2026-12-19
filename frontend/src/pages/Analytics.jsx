@@ -68,14 +68,15 @@ export default function Analytics() {
         </p>
       </div>
 
-      {!data?.geojson_available && (
+      {!data?.model_predictions_available && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            <p className="font-semibold">Limited Analytical Data</p>
+            <p className="font-semibold">Model Analytics Not Available</p>
             <p className="mt-0.5 text-xs">
-              Geospatial prediction data is not yet available. Charts will
-              populate automatically once Phase 3 outputs are generated.
+              {data?.geojson_data_type === "observed_locations"
+                ? "Observed locations and district flood-area aggregates are not model predictions and are not counted as flood/no-flood classifications."
+                : "No current model-prediction GeoJSON is available, so prediction distributions are not shown."}
             </p>
           </div>
         </div>
@@ -83,7 +84,7 @@ export default function Analytics() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard
-          title="Flood vs Non-Flood Distribution"
+          title="Model-Predicted Flood vs No-Flood"
           empty={!data?.flood_distribution?.length}
         >
           <ResponsiveContainer width="100%" height="100%">
@@ -99,7 +100,7 @@ export default function Analytics() {
         </ChartCard>
 
         <ChartCard
-          title="Flood-Risk Category Distribution"
+          title="Model-Predicted Risk Category Distribution"
           empty={!data?.risk_distribution?.length}
         >
           <ResponsiveContainer width="100%" height="100%">

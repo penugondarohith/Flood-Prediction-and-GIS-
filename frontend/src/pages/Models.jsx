@@ -1,34 +1,67 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { getFeatureImportance, getModelMetrics, getModelStatus } from "../services/api";
 
 export default function Models() {
   const [status, setStatus] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [importance, setImportance] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   useEffect(() => {
     Promise.all([getModelStatus(), getModelMetrics(), getFeatureImportance()])
       .then(([statusResponse, metricsResponse, importanceResponse]) => {
         setStatus(statusResponse.data); setMetrics(metricsResponse.data); setImportance(importanceResponse.data);
-      }).catch(() => {});
+      })
+      .catch((err) => setError(
+        err.response?.data?.error || err.message || "Could not load model status and evaluation."
+      ))
+      .finally(() => setLoading(false));
   }, []);
   const trained = status?.models_trained;
   const chartData = importance?.features?.map((feature) => ({ feature, importance: importance.importance[feature] })) || [];
-  const modelColumns = [["Logistic Regression", "logistic_regression"], ["Decision Tree", "decision_tree"], ["Random Forest", "random_forest"], ["XGBoost", "xgboost"]];
+  const modelColumns = [
+    ["Logistic Regression", "logistic_regression"],
+    ["Decision Tree", "decision_tree"],
+    ["Random Forest", "random_forest"],
+    ["Gradient Boosting", "gradient_boosting"],
+    ["XGBoost", "xgboost"],
+  ];
+  const statusHeading = {
+    dataset_unavailable: "Training dataset unavailable",
+    blocked: "Model training is blocked",
+    not_run: "Model training has not run",
+    training: "Model training is in progress",
+    failed: "Model training failed",
+  }[status?.training_status] || "Model status unavailable";
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
       <h1 className="text-3xl font-bold text-slate-950">Machine Learning Models</h1>
       <p className="mt-2 text-slate-600">Actual Phase 3 model status and evaluation results.</p>
-      {!trained ? (
-        <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
-          <p className="font-semibold">Model training is blocked</p>
-          <p className="mt-1 text-sm">{status?.reason || "No model-ready dataset is available."}</p>
-          <p className="mt-3 text-xs">
-            Required: an explicit binary flood target; matched rainfall, elevation, slope and river-distance features;
-            and valid latitude/longitude coordinates.
-          </p>
+      {loading && (
+        <div className="mt-8 flex items-center gap-2 text-sm text-slate-600" role="status">
+          <Loader2 className="h-4 w-4 animate-spin" /> Checking model status...
         </div>
-      ) : (
+      )}
+      {error && (
+        <div className="mt-8 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>{error}</p>
+        </div>
+      )}
+      {!loading && !error && !trained && (
+        <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900" role="status">
+          <p className="font-semibold">{statusHeading}</p>
+          <p className="mt-1 text-sm">{status?.reason || "No validated trained model is available."}</p>
+          {status?.missing_requirements?.length > 0 && (
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-xs">
+              {status.missing_requirements.map((requirement) => <li key={requirement}>{requirement}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+      {!loading && !error && trained && (
         <>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             <Metric label="Status" value={status.training_status} />

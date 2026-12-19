@@ -84,25 +84,28 @@ export default function Dashboard() {
 
   const fmt = (val, unit = "") =>
     val !== null && val !== undefined ? `${val}${unit}` : "N/A";
+  const predictionsAvailable = data?.model_predictions_available === true;
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-slate-900">Overview Dashboard</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Real-time summary of monitored geospatial locations and flood predictions.
+          {predictionsAvailable
+            ? "Summary of model-generated geospatial predictions."
+            : "Observed geographic records are shown separately; no current model predictions are available."}
         </p>
       </div>
 
-      {!data?.geojson_available && (
+      {!predictionsAvailable && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            <p className="font-semibold">Geospatial Prediction Data Not Available</p>
+            <p className="font-semibold">No Current Model Prediction Data</p>
             <p className="mt-0.5 text-xs">
-              No <code>flood_locations.geojson</code> file was found in{" "}
-              <code>backend/data/processed/</code>. Statistics below reflect only
-              available records without fabricated values.
+              {data?.geojson_data_type === "observed_locations"
+                ? `The map contains ${data.observed_location_count} observed geographic records, not model predictions.`
+                : "No model-generated GeoJSON is available. Model-risk statistics are therefore not reported."}
             </p>
           </div>
         </div>
@@ -110,27 +113,31 @@ export default function Dashboard() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Monitored Locations"
-          value={data?.total_monitored_locations ?? 0}
+          title={predictionsAvailable ? "Model-Predicted Locations" : "Observed Map Locations"}
+          value={predictionsAvailable ? data?.total_monitored_locations ?? 0 : data?.observed_location_count ?? 0}
           icon={MapPin}
           accent="blue"
         />
         <StatCard
           title="Flood-Risk Locations"
-          value={data?.flood_risk_locations ?? 0}
+          value={predictionsAvailable ? data?.flood_risk_locations ?? 0 : "—"}
+          subtitle={predictionsAvailable ? "" : "No model predictions"}
           icon={Droplets}
           accent="red"
         />
         <StatCard
           title="Low-Risk Locations"
-          value={data?.low_risk_locations ?? 0}
+          value={data?.risk_classification_available ? data?.low_risk_locations ?? 0 : "—"}
+          subtitle={data?.risk_classification_available ? "" : "Risk categories not calibrated"}
           icon={ShieldCheck}
           accent="green"
         />
         <StatCard
           title="Moderate / High Risk"
-          value={`${data?.moderate_risk_locations ?? 0} / ${data?.high_risk_locations ?? 0}`}
-          subtitle="Moderate / High"
+          value={data?.risk_classification_available
+            ? `${data?.moderate_risk_locations ?? 0} / ${data?.high_risk_locations ?? 0}`
+            : "—"}
+          subtitle={data?.risk_classification_available ? "Moderate / High" : "Risk categories not calibrated"}
           icon={ShieldAlert}
           accent="amber"
         />
@@ -139,19 +146,19 @@ export default function Dashboard() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           title="Average Rainfall"
-          value={fmt(data?.average_rainfall_mm, " mm/day")}
+          value={predictionsAvailable ? fmt(data?.average_rainfall_mm, " mm/day") : "N/A"}
           icon={CloudRain}
           accent="blue"
         />
         <StatCard
           title="Average Elevation"
-          value={fmt(data?.average_elevation_m, " m")}
+          value={predictionsAvailable ? fmt(data?.average_elevation_m, " m") : "N/A"}
           icon={Mountain}
           accent="blue"
         />
         <StatCard
           title="Avg Distance from River"
-          value={fmt(data?.average_river_distance_m, " m")}
+          value={predictionsAvailable ? fmt(data?.average_river_distance_m, " m") : "N/A"}
           icon={Compass}
           accent="blue"
         />
@@ -192,7 +199,9 @@ export default function Dashboard() {
           </div>
         ) : (
           <p className="mt-2 text-sm text-slate-500">
-            No predictions have been recorded yet. Use the Flood Prediction page to run a prediction.
+            {predictionsAvailable
+              ? "No prediction has been recorded by the current trained model yet."
+              : "Prediction history is unavailable while a validated trained model is not active."}
           </p>
         )}
       </div>

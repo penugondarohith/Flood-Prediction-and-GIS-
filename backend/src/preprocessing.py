@@ -13,7 +13,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from .data_loader import load_all_datasets, load_dataset
+from .data_loader import inspect_frame, load_all_datasets, load_dataset
 from .geo_processing import points_from_frame, validate_coordinates
 
 
@@ -64,8 +64,6 @@ def prepare_numeric_features(frame: pd.DataFrame, feature_columns: dict[str, str
     output = pd.DataFrame(index=frame.index)
     for feature, source_column in feature_columns.items():
         output[feature] = pd.to_numeric(frame[source_column], errors="coerce")
-        if output[feature].notna().any():
-            output[feature] = output[feature].fillna(output[feature].median())
     return output
 
 
@@ -144,21 +142,17 @@ def run_preprocessing(raw_dir: Path, output_dir: Path, report_path: Path) -> dic
                 continue
             try:
                 frame = load_dataset(source_path)
-                frames[str(source_path)] = frame
-                inspections.append({
-                    "file": str(source_path),
-                    "format": source_path.suffix.lower().lstrip("."),
-                    "rows": int(frame.shape[0]),
-                    "columns": int(frame.shape[1]),
-                    "column_names": [str(column) for column in frame.columns],
-                    "data_types": {str(key): str(value) for key, value in frame.dtypes.items()},
-                })
+                frames[source_path.relative_to(project_root).as_posix()] = frame
+                inspections.append(inspect_frame(source_path, frame, project_root))
             except Exception as error:
-                inspections.append({"file": str(source_path), "error": f"{type(error).__name__}: {error}"})
+                inspections.append({
+                    "file": source_path.relative_to(project_root).as_posix(),
+                    "error": f"{type(error).__name__}: {error}",
+                })
     source_file, source_frame = choose_primary_frame(frames)
     output_dir.mkdir(parents=True, exist_ok=True)
     result: dict[str, Any] = {
-        "status": "blocked_for_training",
+        "status": "blocked",
         "source_file": source_file,
         "raw_record_count": int(len(source_frame)),
         "processed_record_count": 0,
@@ -169,8 +163,10 @@ def run_preprocessing(raw_dir: Path, output_dir: Path, report_path: Path) -> dic
         "coordinate_validation": {},
         "inspections": inspections,
         "warnings": [],
+        "processing_notes": [],
     }
     if source_frame.empty:
+        result["status"] = "dataset_unavailable"
         result["warnings"].append("No supported raw dataset files were found.")
         pd.DataFrame().to_csv(output_dir / "flood_cleaned.csv", index=False)
         _write_report(report_path, result)
@@ -179,7 +175,7 @@ def run_preprocessing(raw_dir: Path, output_dir: Path, report_path: Path) -> dic
 
     source_frame, region_column = filter_study_region(source_frame)
     if region_column:
-        result["warnings"].append(f"Filtered {region_column} to Assam records for the configured study region.")
+        result["processing_notes"].append(f"Filtered {region_column} to Assam records for the configured study region.")
     result["raw_record_count"] = int(len(source_frame))
     cleaned, duplicate_count = remove_exact_duplicates(source_frame)
     result["duplicates_removed"] = duplicate_count
@@ -192,22 +188,41 @@ def run_preprocessing(raw_dir: Path, output_dir: Path, report_path: Path) -> dic
     result["coordinate_validation"] = coordinate_details
     feature_columns = identify_features(cleaned)
     result["available_features"] = list(feature_columns)
+    raw_files = [
+        path for path in raw_dir.rglob("*")
+        if path.is_file()
+        and not any(part.startswith(".") for part in path.relative_to(raw_dir).parts)
+    ]
+    source_names = [path.relative_to(raw_dir).as_posix().lower() for path in raw_files]
+    source_names.extend(str(source).lower() for source in frames)
     missing_requirements = {
-        "elevation": not any((output_dir.parent.parent / name).exists() for name in ("elevation.csv", "dem.csv", "Copernicus_DEM.tif")),
-        "river_distance": not any((output_dir.parent.parent / name).exists() for name in ("hydrorivers.geojson", "HydroRIVERS.gpkg", "river_distance.csv")),
+        "rainfall": "rainfall" not in feature_columns,
+        "elevation": "elevation" not in feature_columns,
+        "slope": "slope" not in feature_columns,
+        "river_distance": "river_distance" not in feature_columns,
+        "land_cover": "land_cover" not in feature_columns,
         "valid_coordinates": coordinate_details["status"] != "available",
-        "trained_model": not (output_dir.parent / "models" / "best_model.pkl").exists(),
     }
     if "rainfall" not in feature_columns:
-        result["warnings"].append("Matched rainfall records aligned with flood observations are unavailable; the current POWER file contains precipitable water, not a daily rainfall feature.")
+        if any("power_" in name for name in source_names):
+            result["warnings"].append(
+                "NASA POWER files are present, but PRECTOTCORR rainfall is not matched to the flood observations by location and date."
+            )
+        else:
+            result["warnings"].append("No NASA POWER PRECTOTCORR rainfall source is available.")
     if missing_requirements["elevation"]:
-        result["warnings"].append("Elevation/Copernicus DEM data is unavailable.")
+        message = "A DEM file is present but elevation values have not been sampled at the flood-observation coordinates." if any("copernicus" in name or "dem" in name for name in source_names) else "Copernicus DEM data is unavailable."
+        result["warnings"].append(message)
+    if missing_requirements["slope"]:
+        result["warnings"].append("Slope has not been derived from a DEM at the flood-observation coordinates.")
     if missing_requirements["river_distance"]:
-        result["warnings"].append("HydroRIVERS or river-distance data is unavailable.")
-    if missing_requirements["valid_coordinates"]:
+        message = "HydroRIVERS data is present but river distances have not been computed at the flood-observation coordinates." if any("hydrorivers" in name for name in source_names) else "HydroRIVERS or river-distance data is unavailable."
+        result["warnings"].append(message)
+    if missing_requirements["land_cover"]:
+        message = "ESA WorldCover tiles are present but land-cover values have not been sampled at the flood-observation coordinates." if any("worldcover" in name for name in source_names) else "ESA WorldCover data is unavailable."
+        result["warnings"].append(message)
+    if missing_requirements["valid_coordinates"] and coordinate_details["latitude_column"] is None:
         result["warnings"].append("No valid WGS84 latitude/longitude records remain in the available flood inventory.")
-    if missing_requirements["trained_model"]:
-        result["warnings"].append("No trained Phase 3 model artifact is available; GeoJSON predictions cannot be generated from an ML model.")
     features = prepare_numeric_features(cleaned, feature_columns)
     target, target_details = prepare_target(cleaned, identify_target(cleaned))
     result["target"] = target_details
@@ -216,29 +231,43 @@ def run_preprocessing(raw_dir: Path, output_dir: Path, report_path: Path) -> dic
     features.to_csv(output_dir / "flood_features.csv", index=False)
     if coordinate_details["status"] == "available" and {"latitude", "longitude"}.issubset(cleaned.columns):
         points_from_frame(cleaned).to_file(output_dir / "flood_locations.geojson", driver="GeoJSON")
-    complete_feature_names = set(("rainfall", "elevation", "slope", "river_distance"))
+    complete_feature_names = set(("rainfall", "elevation", "slope", "river_distance", "land_cover"))
     complete_features = complete_feature_names.issubset(feature_columns)
     has_coordinates = coordinate_details["status"] == "available"
     if target is not None and len(features) == len(target):
         target.to_frame().to_csv(output_dir / "flood_target.csv", index=False)
         if complete_features and has_coordinates:
-            model_frame = features[["rainfall", "elevation", "slope", "river_distance"]].copy()
+            model_frame = features[["rainfall", "elevation", "slope", "river_distance", "land_cover"]].copy()
             model_frame["latitude"] = pd.to_numeric(cleaned["latitude"], errors="coerce")
             model_frame["longitude"] = pd.to_numeric(cleaned["longitude"], errors="coerce")
             model_frame["flood"] = target.to_numpy()
             model_frame = model_frame.dropna()
-            if model_frame["flood"].nunique() == 2:
+            class_counts = model_frame["flood"].value_counts()
+            if (
+                model_frame["flood"].nunique() == 2
+                and len(model_frame) >= 10
+                and class_counts.min() >= 2
+            ):
                 model_frame.to_csv(output_dir / "flood_model_dataset.csv", index=False)
                 result["status"] = "ready_for_modeling"
             else:
-                result["warnings"].append("Both binary flood classes (0 and 1) are required before model training.")
+                result["warnings"].append(
+                    "At least 10 complete observations and at least 2 observations in each verified flood class are required."
+                )
         else:
             result["warnings"].append(
-                "Matched rainfall/elevation/slope/river-distance features and valid coordinates are required "
+                "Matched rainfall/elevation/slope/river-distance/land-cover features and valid coordinates are required "
                 "before model training."
             )
     else:
-        result["warnings"].append("A valid binary target and aligned observations are required before model training.")
+        if target is None:
+            result["warnings"].append(
+                "Flood target unavailable: " + target_details.get("reason", "No valid binary target was found.")
+            )
+        else:
+            result["warnings"].append(
+                "A valid binary target and aligned observations are required before model training."
+            )
     _write_metadata(output_dir, result)
     _write_report(report_path, result)
     return result
@@ -252,18 +281,25 @@ def _write_metadata(output_dir: Path, result: dict[str, Any]) -> None:
         "number_of_features": len(result.get("available_features", [])),
         "feature_names": result.get("available_features", []),
         "target_column": "flood" if result.get("target", {}).get("available") else None,
+        "target_validation": result.get("target", {}),
+        "verified_binary_target": set(
+            result.get("target", {}).get("distribution", {}).keys()
+        ) == {"0", "1"},
         "missing_value_summary": result.get("missing_values", {}),
         "preprocessing_operations": [
             "Read supported raw files without modifying them",
             "Removed exact duplicate rows",
             "Validated WGS84 coordinate ranges",
             "Converted available environmental features to numeric values",
+            "Preserved missing environmental values instead of imputing unmatched observations",
             "Did not fabricate missing labels or negative samples",
         ],
         "coordinate_reference_system": "EPSG:4326 where latitude/longitude are available",
+        "coordinate_validation": result.get("coordinate_validation", {}),
         "data_preparation_status": result.get("status"),
         "duplicates_removed": result.get("duplicates_removed", 0),
         "warnings": result.get("warnings", []),
+        "processing_notes": result.get("processing_notes", []),
     }
     (output_dir / "dataset_metadata.json").write_text(
         json.dumps(_json_safe(metadata), indent=2), encoding="utf-8"
@@ -289,11 +325,14 @@ def _write_report(report_path: Path, result: dict[str, Any]) -> None:
         "## Data quality issues and limitations\n\n"
         + "\n".join(f"- {warning}" for warning in result.get("warnings", []))
         + ("\n" if result.get("warnings") else "- None detected by the current run.\n")
+        + "\n## Processing notes\n\n"
+        + "\n".join(f"- {note}" for note in result.get("processing_notes", []))
+        + ("\n" if result.get("processing_notes") else "- None.\n")
         + "\nNo binary model dataset is exported unless an explicit valid flood target is present. "
         "Absence of a historical flood record is not treated as a non-flood observation.\n\n"
         "## Recommendations for Phase 3\n\n"
         "- Acquire and inspect the India Flood Inventory first.\n"
-        "- Obtain matched rainfall, elevation and river-distance features.\n"
+        "- Obtain matched rainfall, elevation, slope, river-distance, and land-cover features.\n"
         "- Establish a documented, scientifically defensible negative-sample source before binary classification.\n"
         "- Re-run the preprocessing pipeline, then review class balance and spatial leakage risks.\n",
         encoding="utf-8",

@@ -12,6 +12,20 @@ const INITIAL_FORM = {
   longitude: "",
 };
 
+const LAND_COVER_CLASSES = [
+  ["10", "Tree cover"],
+  ["20", "Shrubland"],
+  ["30", "Grassland"],
+  ["40", "Cropland"],
+  ["50", "Built-up"],
+  ["60", "Bare / sparse vegetation"],
+  ["70", "Snow and ice"],
+  ["80", "Permanent water bodies"],
+  ["90", "Herbaceous wetland"],
+  ["95", "Mangroves"],
+  ["100", "Moss and lichen"],
+];
+
 export default function PredictFlood() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(false);
@@ -38,6 +52,13 @@ export default function PredictFlood() {
         "Matched rainfall, elevation, slope, river-distance, and land-cover features.",
         "Valid latitude and longitude coordinates for training records.",
       ];
+  const statusHeading = {
+    dataset_unavailable: "Training dataset unavailable",
+    blocked: "Model training is blocked",
+    not_run: "Model training has not run",
+    training: "Model training is in progress",
+    failed: "Model training failed",
+  }[modelStatus?.training_status] || "Flood prediction is not available yet";
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -52,9 +73,9 @@ export default function PredictFlood() {
     setError("");
     setResult(null);
 
-    const required = ["rainfall", "elevation", "slope", "river_distance"];
+    const required = ["rainfall", "elevation", "slope", "river_distance", "land_cover"];
     for (const key of required) {
-      if (form[key] === "" || Number.isNaN(Number(form[key]))) {
+      if (form[key] === "" || (key !== "land_cover" && Number.isNaN(Number(form[key])))) {
         setError(`Please enter a valid number for ${key.replace("_", " ")}.`);
         return;
       }
@@ -67,7 +88,7 @@ export default function PredictFlood() {
         elevation: Number(form.elevation),
         slope: Number(form.slope),
         river_distance: Number(form.river_distance),
-        land_cover: form.land_cover.trim() || null,
+        land_cover: Number(form.land_cover),
         latitude: form.latitude !== "" ? Number(form.latitude) : null,
         longitude: form.longitude !== "" ? Number(form.longitude) : null,
       };
@@ -111,7 +132,7 @@ export default function PredictFlood() {
 
       {!checkingStatus && !statusError && !modelReady && (
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="status">
-          <h3 className="font-semibold">Flood prediction is not available yet</h3>
+          <h3 className="font-semibold">{statusHeading}</h3>
           <p className="mt-1">
             {modelStatus?.reason || "Phase 3 has not produced a trained model."}
           </p>
@@ -197,16 +218,20 @@ export default function PredictFlood() {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Land-Cover Category (optional)
+              Land-Cover Category *
             </label>
-            <input
-              type="text"
+            <select
               name="land_cover"
               value={form.land_cover}
               onChange={handleChange}
-              placeholder="e.g. Cropland, Built-up, Forest"
+              required
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-            />
+            >
+              <option value="">Select ESA WorldCover class</option>
+              {LAND_COVER_CLASSES.map(([code, label]) => (
+                <option key={code} value={code}>{code} — {label}</option>
+              ))}
+            </select>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -291,6 +316,21 @@ export default function PredictFlood() {
                   ? `${(result.flood_probability * 100).toFixed(2)}%`
                   : "Not supported by model"}
               </p>
+              {result.flood_probability !== null && (
+                <div
+                  className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"
+                  role="meter"
+                  aria-label="Flood probability"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(result.flood_probability * 100)}
+                >
+                  <div
+                    className="h-full rounded-full bg-blue-600"
+                    style={{ width: `${Math.min(100, Math.max(0, result.flood_probability * 100))}%` }}
+                  />
+                </div>
+              )}
             </div>
             <div className="rounded-lg bg-slate-50 p-3">
               <span className="text-xs text-slate-500">Risk Category</span>
@@ -307,9 +347,7 @@ export default function PredictFlood() {
           </div>
 
           <p className="text-xs text-slate-500">
-            {result.model_used?.includes("Fallback")
-              ? "Fallback mode: this is a transparent rule-based susceptibility estimate, not a trained or calibrated ML prediction."
-              : "Note: Predicted probability reflects raw model output and is not a calibrated risk score unless validated thresholds are configured."}
+            Note: Predicted probability reflects raw model output and is not a calibrated risk score unless validated thresholds are configured.
           </p>
         </div>
       )}

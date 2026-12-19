@@ -40,6 +40,7 @@ from services.geo_service import (
 )
 from services.model_service import (
     get_model_metadata,
+    initialize_model_service,
     read_json_safe,
     run_prediction,
     validate_prediction_input,
@@ -84,6 +85,7 @@ _allowed_origins = list(dict.fromkeys([
 CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=False)
 ensure_project_directories()
 init_db()
+initialize_model_service()
 
 
 def dataset_info(file_path: Path) -> dict[str, Any]:
@@ -108,7 +110,10 @@ def health():
 @app.get("/api/datasets")
 def datasets():
     files = sorted(
-        path for path in RAW_DATA_DIR.rglob("*") if path.is_file() and path.name != ".gitkeep"
+        path for path in RAW_DATA_DIR.rglob("*")
+        if path.is_file()
+        and path.name != ".gitkeep"
+        and not any(part.startswith(".") for part in path.relative_to(RAW_DATA_DIR).parts)
     )
     return jsonify(
         {
@@ -138,7 +143,12 @@ def data_summary():
         "available_features": metadata.get("feature_names", []),
         "missing_value_summary": metadata.get("missing_value_summary", {}),
         "target_available": bool(metadata.get("target_column")),
+        "verified_binary_target": bool(metadata.get("verified_binary_target", False)),
         "preparation_status": metadata.get("data_preparation_status", "not_run"),
+        "model_dataset_ready": (
+            metadata.get("data_preparation_status") == "ready_for_modeling"
+            and (PROCESSED_DATA_DIR / "flood_model_dataset.csv").is_file()
+        ),
     })
 
 
@@ -157,13 +167,25 @@ def data_eda():
 @app.get("/api/data/status")
 def data_status():
     metadata = _read_json("dataset_metadata.json")
-    processed = [
+    existing_processed = [
         filename for filename in ("flood_cleaned.csv", "flood_features.csv", "flood_target.csv", "flood_model_dataset.csv", "processed_features.csv", "district_flood_area.geojson", "flood_locations.geojson")
         if (PROCESSED_DATA_DIR / filename).exists()
     ]
+    model_ready = (
+        metadata.get("data_preparation_status") == "ready_for_modeling"
+        and (PROCESSED_DATA_DIR / "flood_model_dataset.csv").is_file()
+    )
+    stale_outputs = []
+    if not metadata.get("target_column") and "flood_target.csv" in existing_processed:
+        stale_outputs.append("flood_target.csv")
+    if not model_ready and "flood_model_dataset.csv" in existing_processed:
+        stale_outputs.append("flood_model_dataset.csv")
+    processed = [filename for filename in existing_processed if filename not in stale_outputs]
     return jsonify({
         "preprocessing_complete": bool(metadata),
         "processed_dataset_availability": processed,
+        "stale_outputs_not_used_for_training": stale_outputs,
+        "model_dataset_ready": model_ready,
         "data_quality_warnings": metadata.get("warnings", []),
         "status": metadata.get("data_preparation_status", "not_run"),
     })
@@ -177,12 +199,9 @@ def _model_metadata() -> dict[str, Any]:
 def models_status():
     metadata = _model_metadata()
     trained = metadata.get("training_status") == "trained"
-    missing_requirements = list(metadata.get("missing_requirements", [])) if trained else [
-            "Explicit binary flood target containing both 0 and 1 classes",
-            "Matched rainfall, elevation, slope, river-distance, and land-cover features",
-            "Valid latitude and longitude coordinates for each training observation",
-            "At least 10 valid observations with at least 2 records in each flood class",
-        ]
+    missing_requirements = metadata.get("missing_requirements", [])
+    if not isinstance(missing_requirements, list):
+        missing_requirements = []
     return jsonify({
         "models_trained": trained,
         "available_models": metadata.get("available_models", []) if trained else [],
@@ -190,6 +209,7 @@ def models_status():
         "training_status": metadata.get("training_status", "not_run"),
         "reason": metadata.get("reason"),
         "missing_requirements": missing_requirements,
+        "metrics_available": bool(metadata.get("metrics")) if trained else False,
     })
 
 
@@ -201,6 +221,7 @@ def model_metrics():
         "logistic_regression": metadata.get("metrics", {}).get("Logistic Regression"),
         "decision_tree": metadata.get("metrics", {}).get("Decision Tree"),
         "random_forest": metadata.get("metrics", {}).get("Random Forest"),
+        "gradient_boosting": metadata.get("metrics", {}).get("Gradient Boosting"),
         "xgboost": metadata.get("metrics", {}).get("XGBoost"),
         "best_model": metadata.get("selected_model"),
     })
@@ -280,7 +301,7 @@ def model_info():
         "reason": model_meta.get("reason"),
         "metrics": model_meta.get("metrics", {}),
         "feature_columns": model_meta.get("input_features") or model_meta.get("feature_columns", []),
-        "last_updated": model_meta.get("last_updated"),
+        "last_updated": model_meta.get("training_date_utc") or model_meta.get("last_updated"),
         "limitations": model_meta.get("limitations", [
             "Model predictions depend on the availability and quality of Phase 2/3 environmental datasets.",
             "Predicted probability is not a calibrated risk score unless explicitly validated.",
