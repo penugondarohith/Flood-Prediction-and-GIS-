@@ -21,7 +21,7 @@ FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 CACHE_TTL_SECONDS = 15 * 60
 LOCATION_CACHE_TTL_SECONDS = 30 * 60
-MAX_RETRIES = 3
+MAX_RETRIES = 1
 
 WEATHER_DB = BACKEND_DIR / "database" / "weather_cache.db"
 _REQUEST_LOCKS: dict[str, threading.Lock] = {}

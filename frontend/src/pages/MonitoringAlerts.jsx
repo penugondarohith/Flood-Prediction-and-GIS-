@@ -26,7 +26,7 @@ export default function MonitoringAlerts() {
   const [prefsSaved, setPrefsSaved] = useState(false);
   const [loadingWeather, setLoadingWeather] = useState(false);
   const [loadingLocations, setLoadingLocations] = useState(false);
-  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [weatherLoading, setWeatherLoading] = useState(true);
   const [searchLoading, setSearchLoading] = useState(false);
 
   const weatherRequestRef = useRef(null);
@@ -207,7 +207,7 @@ export default function MonitoringAlerts() {
               </p>
             </div>
           </div>
-        ) : (
+        ) : weatherLoading ? null : (
           <p className="text-sm text-slate-500">Weather data not available.</p>
         )}
 

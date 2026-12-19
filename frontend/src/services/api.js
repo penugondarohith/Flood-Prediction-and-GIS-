@@ -9,7 +9,7 @@ const api = axios.create({
     (isProductionHost
       ? "https://flood-prediction-and-gis.onrender.com"
       : "http://127.0.0.1:5000"),
-  timeout: 15000,
+  timeout: 60000,
 });
 
 export const getHealth = () => api.get("/api/health");
