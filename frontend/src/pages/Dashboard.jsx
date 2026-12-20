@@ -183,6 +183,42 @@ export default function Dashboard() {
         />
       </div>
 
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-base font-semibold text-slate-900">Predicted Flood-Risk Distribution</h3>
+        {predictionsAvailable ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["Low", data?.low_risk_locations, "bg-emerald-500"],
+            ["Moderate", data?.moderate_risk_locations, "bg-yellow-500"],
+            ["High", data?.high_risk_locations, "bg-orange-500"],
+            ["Very High", data?.very_high_risk_locations, "bg-red-600"],
+          ].map(([label, count, color]) => (
+            <div key={label} className="rounded-lg bg-slate-50 p-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2 font-medium text-slate-700">
+                  <span className={`h-2.5 w-2.5 rounded-full ${color}`} />
+                  {label}
+                </span>
+                <span className="font-bold text-slate-900">{count ?? 0}</span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className={`h-full ${color}`}
+                  style={{
+                    width: `${predictionCount ? Math.min(100, ((count ?? 0) / predictionCount) * 100) : 0}%`,
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        ) : (
+        <p className="mt-2 text-sm text-slate-500">
+          Risk distribution is only shown for current model-generated predictions.
+        </p>
+        )}
+      </section>
+
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           title="Average Rainfall"
@@ -229,17 +265,24 @@ export default function Dashboard() {
               Trained: {new Date(modelStatus.model_training_date_utc).toLocaleString()}
             </span>
           )}
-          {modelStatus?.can_generate_predictions && !predictionsAvailable && (
-            <button
-              type="button"
-              onClick={generatePredictions}
-              disabled={generationLoading}
-              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {generationLoading ? "Generating..." : "Generate Predictions"}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={generatePredictions}
+            disabled={generationLoading}
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {generationLoading
+              ? "Refreshing..."
+              : predictionsAvailable
+                ? "Refresh Predictions"
+                : "Generate Predictions"}
+          </button>
         </div>
+        <p className="mt-3 text-xs text-slate-500">
+          Latest prediction output: {data?.latest_prediction_timestamp
+            ? new Date(data.latest_prediction_timestamp).toLocaleString()
+            : "timestamp not recorded by this prediction source"}
+        </p>
         {generationMessage && (
           <p className="mt-3 text-sm text-slate-600" role="status">
             {generationMessage}
@@ -247,7 +290,7 @@ export default function Dashboard() {
         )}
         {data?.risk_classification_available && (
           <p className="mt-3 text-xs text-slate-500">
-            Calibrated risk categories: {data.low_risk_locations} low, {data.moderate_risk_locations} moderate, {data.high_risk_locations} high.
+            Calibrated risk categories: {data.low_risk_locations} low, {data.moderate_risk_locations} moderate, {data.high_risk_locations} high, {data.very_high_risk_locations} very high.
           </p>
         )}
         {!predictionsAvailable && !modelStatus?.missing_requirements?.length && (

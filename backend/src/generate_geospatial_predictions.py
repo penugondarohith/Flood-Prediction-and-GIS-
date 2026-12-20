@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import tempfile
@@ -16,6 +17,7 @@ from flood_prediction.service import (
     PREDICTION_INPUTS_PATH,
     PREDICTIONS_OUTPUT_PATH,
 )
+from models.schemas import classify_probability_risk
 from .prediction import load_best_model, predict_features
 
 
@@ -90,23 +92,28 @@ def generate_geospatial_predictions() -> dict[str, Any]:
     output["model_training_date_utc"] = metadata["training_date_utc"]
 
     thresholds = metadata.get("calibrated_risk_thresholds")
-    if isinstance(thresholds, dict):
-        moderate = thresholds.get("moderate")
-        high = thresholds.get("high")
-        if (
-            isinstance(moderate, (int, float))
-            and isinstance(high, (int, float))
-            and 0 <= moderate <= high <= 1
-        ):
-            output["risk_category"] = output["flood_probability"].map(
-                lambda probability: (
-                    "High" if probability >= high
-                    else "Moderate" if probability >= moderate
-                    else "Low"
-                )
-            )
+    if not isinstance(thresholds, dict):
+        raise ValueError("The trained model is missing calibrated risk thresholds.")
+    moderate = thresholds.get("moderate")
+    high = thresholds.get("high")
+    very_high = thresholds.get("very_high")
+    if not (
+        isinstance(moderate, (int, float))
+        and isinstance(high, (int, float))
+        and isinstance(very_high, (int, float))
+        and 0 <= moderate <= high <= very_high <= 1
+    ):
+        raise ValueError("The trained model has invalid calibrated risk thresholds.")
+    output["risk_category"] = output["flood_probability"].map(
+        lambda probability: classify_probability_risk(
+            float(probability),
+            thresholds,
+        )
+    )
 
     PREDICTIONS_OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    generated_at = datetime.now(timezone.utc).isoformat()
+    output["prediction_generated_at_utc"] = generated_at
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -130,6 +137,7 @@ def generate_geospatial_predictions() -> dict[str, Any]:
         "source_file": PREDICTIONS_OUTPUT_PATH.name,
         "model_version": output["model_version"].iloc[0],
         "model_training_date_utc": metadata["training_date_utc"],
+        "prediction_generated_at_utc": generated_at,
         "prediction_type": "flood_classification",
         "predicted_flood_count": int(output["predicted_class"].eq(1).sum()),
         "predicted_no_flood_count": int(output["predicted_class"].eq(0).sum()),

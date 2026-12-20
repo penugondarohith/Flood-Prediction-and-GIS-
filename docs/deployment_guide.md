@@ -25,6 +25,7 @@
 - **Root Directory:** `frontend`
 - **Build Command:** `npm run build`
 - **Environment Variable:** `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
+- Deploy the backend and frontend from the same project revision. Verify `GET /api/flood/predictions` and `GET /api/flood/model-status` on the Render URL after deploy; a healthy `/api/health` alone does not confirm the prediction routes are deployed.
 
 ## Local Windows PowerShell Run
 

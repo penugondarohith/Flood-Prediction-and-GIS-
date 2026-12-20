@@ -40,6 +40,8 @@ All endpoints return structured JSON responses with appropriate HTTP status code
 - `GET /api/flood-locations` · `GET /api/flood/model-status` · `GET /api/flood/observations` · `GET /api/flood/predictions` · `POST /api/flood/predictions/generate`
 - `GET /api/district-risk` · `GET /api/state-risk`
 
+Observation and model-prediction GeoJSON are separate layers. The prediction endpoint only serves outputs validated against the active model metadata; it never converts observed records into predictions. The generate endpoint refreshes predictions when validated feature-complete inputs are installed, otherwise it reports the already-current output or a structured error. Prediction GeoJSON includes the model version, per-location probabilities and calibrated risk category, input date, and generation timestamp when available. `/api/dashboard/overview` reports distinct counts for Low, Moderate, High, and Very High predictions.
+
 ## Environmental, Alerts, Analytics & Response Endpoints
 - `GET /api/weather?lat=&lon=&refresh=false` · `GET /api/location-search?q=` · `GET /api/environmental-data?lat=&lon=`
 - `GET /api/alerts` · `POST /api/alerts/acknowledge` · `GET /api/notifications` · `GET/POST /api/alert-preferences`

@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
-import { AlertCircle } from "lucide-react";
-import { getFloodObservations, getFloodPredictions } from "../services/api";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import {
+  generateFloodPredictions,
+  getFloodLocations,
+  getFloodObservations,
+  getFloodPredictions,
+} from "../services/api";
 
 const RISK_COLORS = {
   low: "#16a34a",
@@ -40,6 +45,8 @@ export default function FloodMap() {
   const [selectedCoordinates, setSelectedCoordinates] = useState(null);
   const [showObservations, setShowObservations] = useState(true);
   const [showPredictions, setShowPredictions] = useState(true);
+  const [refreshingPredictions, setRefreshingPredictions] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -49,9 +56,35 @@ export default function FloodMap() {
         const observations = results[0].status === "fulfilled"
           ? results[0].value.data
           : { available: false, features: [], message: "Failed to load observation GeoJSON." };
-        const predictions = results[1].status === "fulfilled"
+        let predictions = results[1].status === "fulfilled"
           ? results[1].value.data
           : { available: false, features: [], message: "Failed to load prediction GeoJSON." };
+        if (!predictions.available && results[1].status === "rejected") {
+          return getFloodLocations().then((legacyResult) => {
+            if (!active) return;
+            const legacyData = legacyResult.data;
+            if (legacyData.data_type === "model_predictions") {
+              predictions = legacyData;
+            } else if (results[0].status === "rejected") {
+              setGeo({ observations: legacyData, predictions });
+              return;
+            }
+            if (!observations.available && legacyData.data_type === "observed_locations") {
+              setGeo({ observations: legacyData, predictions });
+              return;
+            }
+            setGeo({ observations, predictions });
+          }).catch((fallbackError) => {
+            if (active) {
+              setError(
+                fallbackError.response?.data?.error ||
+                  fallbackError.message ||
+                  "The flood map API is unavailable or does not expose a compatible locations endpoint."
+              );
+              setGeo({ observations, predictions });
+            }
+          });
+        }
         if (!observations.available && !predictions.available) {
           setError(
             results.find((result) => result.status === "rejected")?.reason?.response?.data?.error ||
@@ -67,6 +100,37 @@ export default function FloodMap() {
       active = false;
     };
   }, []);
+
+  const refreshPredictions = async () => {
+    setRefreshingPredictions(true);
+    setRefreshMessage("");
+    setError("");
+    try {
+      const generated = await generateFloodPredictions();
+      const refreshed = await getFloodPredictions();
+      setGeo((current) => ({
+        observations: current?.observations || {
+          available: false,
+          features: [],
+          message: "Observation data is unavailable.",
+        },
+        predictions: refreshed.data,
+      }));
+      setRefreshMessage(
+        generated.data.message ||
+          `Loaded ${refreshed.data.count || 0} current model predictions.`
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.reason ||
+          err.response?.data?.error ||
+          err.message ||
+          "Unable to generate or refresh model predictions."
+      );
+    } finally {
+      setRefreshingPredictions(false);
+    }
+  };
 
   const allFeatures = useMemo(() => [
     ...(geo?.observations?.features || []).map((feature) => ({
@@ -183,6 +247,20 @@ export default function FloodMap() {
           </label>
         </div>
 
+        <button
+          type="button"
+          onClick={refreshPredictions}
+          disabled={refreshingPredictions}
+          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshingPredictions ? "animate-spin" : ""}`} />
+          {refreshingPredictions
+            ? "Refreshing..."
+            : predictionsAvailable
+              ? "Refresh Predictions"
+              : "Generate Predictions"}
+        </button>
+
         {predictionsAvailable && <div className="flex items-center gap-2">
           <label
             className="text-xs font-medium text-slate-600"
@@ -288,6 +366,16 @@ export default function FloodMap() {
           {error}
         </div>
       )}
+      {refreshMessage && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">
+          {refreshMessage}
+        </div>
+      )}
+      {predictionsAvailable && geo.predictions.prediction_generated_at_utc && (
+        <p className="text-xs text-slate-500">
+          Latest model output: {new Date(geo.predictions.prediction_generated_at_utc).toLocaleString()}
+        </p>
+      )}
 
       {!loading && !observationsAvailable && !predictionsAvailable && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -358,11 +446,29 @@ export default function FloodMap() {
                       {isPrediction && props.risk_category && (
                         <p>Risk Category: {props.risk_category}</p>
                       )}
+                      {isPrediction && [
+                        ["Rainfall", props.rainfall, "mm/day"],
+                        ["Elevation", props.elevation, "m"],
+                        ["Slope", props.slope, "°"],
+                        ["River distance", props.river_distance, "m"],
+                        ["Land-cover code", props.land_cover, ""],
+                      ].map(([label, value, unit]) =>
+                        typeof value === "number" && Number.isFinite(value) ? (
+                          <p key={label}>
+                            {label}: {value.toFixed(2)} {unit}
+                          </p>
+                        ) : null
+                      )}
                       {isPrediction && props.model_version && (
                         <p>Model version: {props.model_version}</p>
                       )}
                       {isPrediction && props.input_data_timestamp && (
-                        <p>Input timestamp: {props.input_data_timestamp}</p>
+                        <p>Source data date: {props.input_data_timestamp}</p>
+                      )}
+                      {isPrediction && props.prediction_generated_at_utc && (
+                        <p>
+                          Prediction generated: {new Date(props.prediction_generated_at_utc).toLocaleString()}
+                        </p>
                       )}
                       {!isPrediction && typeof props.observed_flood_area_percent === "number" && (
                         <p>Observed Flooded Area: {props.observed_flood_area_percent.toFixed(2)}%</p>
@@ -390,11 +496,14 @@ export default function FloodMap() {
               <span className="h-3 w-3 rounded-full bg-blue-600" /> Observed location
             </span>
           )}
-          {predictionsAvailable && (
-            <span className="flex items-center gap-1.5">
-              Prediction markers are colored by model classification or calibrated risk.
+          {predictionsAvailable && Object.entries(RISK_COLORS).filter(([risk]) =>
+            ["low", "moderate", "high", "very_high"].includes(risk)
+          ).map(([risk, color]) => (
+            <span key={risk} className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-full" style={{ backgroundColor: color }} />
+              {risk.replace("_", " ")} risk
             </span>
-          )}
+          ))}
         </div>
       </div>
     </div>

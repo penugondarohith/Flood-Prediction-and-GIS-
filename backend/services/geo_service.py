@@ -162,7 +162,19 @@ def load_model_predictions() -> dict[str, Any]:
         if path.is_file() and _is_current_prediction_file(path, metadata):
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-                features = data["features"]
+                timestamp_value = data.get("prediction_generated_at_utc") or data.get("generated_at")
+                generated_at = timestamp_value if isinstance(timestamp_value, str) else None
+                features = []
+                for feature in data["features"]:
+                    clean_feature = dict(feature)
+                    properties = dict(feature["properties"])
+                    if (
+                        generated_at
+                        and not properties.get("prediction_generated_at_utc")
+                    ):
+                        properties["prediction_generated_at_utc"] = generated_at
+                    clean_feature["properties"] = properties
+                    features.append(clean_feature)
             except (json.JSONDecodeError, OSError, KeyError) as exc:
                 return _unavailable_geojson(
                     "model_predictions",
@@ -175,6 +187,7 @@ def load_model_predictions() -> dict[str, Any]:
                 "type": "FeatureCollection",
                 "features": features,
                 "count": len(features),
+                "prediction_generated_at_utc": generated_at,
                 "message": "Current predictions from the validated Asia-scope model.",
             }
     return _unavailable_geojson(
@@ -231,7 +244,6 @@ def get_prediction_model_status() -> dict[str, Any]:
             and geographic_scope_validated
             and ASIA_BOUNDARY_PATH.is_file()
             and PREDICTION_INPUTS_PATH.is_file()
-            and not predictions["available"]
         ),
         "reason": metadata.get("reason") or predictions.get("message"),
         "missing_requirements": list(dict.fromkeys(missing_requirements)),
@@ -240,7 +252,7 @@ def get_prediction_model_status() -> dict[str, Any]:
 
 def generate_model_predictions() -> tuple[dict[str, Any], int]:
     status = get_prediction_model_status()
-    if status["prediction_data_available"]:
+    if status["prediction_data_available"] and not status["prediction_inputs_available"]:
         return {
             "status": "already_current",
             "message": "Current predictions already exist for the active model.",
@@ -303,7 +315,9 @@ def get_dashboard_stats() -> dict[str, Any]:
     low_risk = 0
     moderate_risk = 0
     high_risk = 0
+    very_high_risk = 0
     flood_risk_count = 0
+    prediction_timestamps: list[str] = []
     rainfalls: list[float] = []
     elevations: list[float] = []
     river_distances: list[float] = []
@@ -318,8 +332,13 @@ def get_dashboard_stats() -> dict[str, Any]:
             low_risk += 1
         elif risk in ("moderate", "medium"):
             moderate_risk += 1
-        elif risk in ("high", "very high", "very_high"):
+        elif risk == "high":
             high_risk += 1
+        elif risk in ("very high", "very_high"):
+            very_high_risk += 1
+        timestamp = props.get("prediction_generated_at_utc")
+        if isinstance(timestamp, str) and timestamp:
+            prediction_timestamps.append(timestamp)
 
         for key, bucket in (
             ("rainfall", rainfalls),
@@ -353,6 +372,11 @@ def get_dashboard_stats() -> dict[str, Any]:
         "low_risk_locations": low_risk,
         "moderate_risk_locations": moderate_risk,
         "high_risk_locations": high_risk,
+        "very_high_risk_locations": very_high_risk,
+        "latest_prediction_timestamp": (
+            prediction_geo.get("prediction_generated_at_utc")
+            or (max(prediction_timestamps) if prediction_timestamps else None)
+        ),
         "latest_prediction": None,
         "average_rainfall_mm": _safe_avg(rainfalls),
         "average_elevation_m": _safe_avg(elevations),
