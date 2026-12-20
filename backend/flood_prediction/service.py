@@ -17,7 +17,7 @@ from config import BACKEND_DIR
 MODULE_DIR = BACKEND_DIR / "flood_prediction"
 MODEL_DATA_DIR = MODULE_DIR / "data" / "processed"
 MODEL_DIR = MODULE_DIR / "models"
-INDIA_BOUNDARY_PATH = BACKEND_DIR / "data" / "raw" / "boundaries" / "district_nwic.GeoJSON"
+INDIA_BOUNDARY_PATH = MODULE_DIR / "data" / "boundaries" / "india_boundary.geojson"
 
 _INDIA_GEOMETRY: BaseGeometry | None = None
 _INDIA_GEOMETRY_LOCK = threading.Lock()
