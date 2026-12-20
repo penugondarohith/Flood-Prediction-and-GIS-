@@ -141,9 +141,9 @@ export default function PredictFlood() {
 
       {statusError && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700" role="alert">
-          <p className="font-semibold">Unable to check model availability</p>
+          <p className="font-semibold">Unable to check India prediction readiness</p>
           <p className="mt-1">{statusError}</p>
-          <p className="mt-2">Refresh the page after the backend is available. Prediction remains disabled until model status can be verified.</p>
+          <p className="mt-2">Refresh the page after the backend is available. Location validation and prediction remain disabled until module status can be verified.</p>
         </div>
       )}
 
@@ -193,7 +193,7 @@ export default function PredictFlood() {
           </label>
           <button
             type="submit"
-            disabled={checkingLocation || predictionStatus?.boundary_available === false}
+            disabled={checkingLocation || checkingStatus || statusError !== "" || predictionStatus?.boundary_available !== true}
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             {checkingLocation ? "Checking..." : "Check India Location"}
