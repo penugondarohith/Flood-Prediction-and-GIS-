@@ -2,10 +2,10 @@
 
 ## Dataset overview
 
-- Source selected: C:\Users\VvidyasagarM\Downloads\Flood-Prediction-and-GIS--main\Flood-Prediction-and-GIS--main\backend\data\raw\flood_inventory\India_Flood_Inventory_v3.csv
+- Source selected: flood_inventory/India_Flood_Inventory_v3.csv
 - Raw records: 916
 - Processed records: 916
-- Preparation status: blocked_for_training
+- Preparation status: blocked
 
 ## Available environmental features
 
@@ -25,21 +25,24 @@ None identified from available files.
 
 ## Data quality issues and limitations
 
-- Filtered State to Assam records for the configured study region.
 - Coordinate columns were present but no valid WGS84 coordinates remained.
-- Matched rainfall records aligned with flood observations are unavailable; the current POWER file contains precipitable water, not a daily rainfall feature.
-- Elevation/Copernicus DEM data is unavailable.
-- HydroRIVERS or river-distance data is unavailable.
-- No valid WGS84 latitude/longitude records remain in the available flood inventory.
-- No trained Phase 3 model artifact is available; GeoJSON predictions cannot be generated from an ML model.
-- A valid binary target and aligned observations are required before model training.
+- NASA POWER files are present, but PRECTOTCORR rainfall is not matched to the flood observations by location and date.
+- A DEM file is present but elevation values have not been sampled at the flood-observation coordinates.
+- Slope has not been derived from a DEM at the flood-observation coordinates.
+- HydroRIVERS data is present but river distances have not been computed at the flood-observation coordinates.
+- ESA WorldCover tiles are present but land-cover values have not been sampled at the flood-observation coordinates.
+- Flood target unavailable: No explicit flood target column was found.
+
+## Processing notes
+
+- Filtered State to Assam records for the configured study region.
 
 No binary model dataset is exported unless an explicit valid flood target is present. Absence of a historical flood record is not treated as a non-flood observation.
 
 ## Recommendations for Phase 3
 
 - Acquire and inspect the India Flood Inventory first.
-- Obtain matched rainfall, elevation and river-distance features.
+- Obtain matched rainfall, elevation, slope, river-distance, and land-cover features.
 - Establish a documented, scientifically defensible negative-sample source before binary classification.
 - Re-run the preprocessing pipeline, then review class balance and spatial leakage risks.
 

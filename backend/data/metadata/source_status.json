@@ -1,0 +1,143 @@
+{
+  "checked_at": "2026-12-20T07:34:55.535343+00:00",
+  "total_sources": 9,
+  "available_sources": 8,
+  "sources": {
+    "nasa_power": {
+      "source": "nasa_power",
+      "url": "https://power.larc.nasa.gov/api/temporal/daily/point",
+      "available": true,
+      "auth_required": false,
+      "coverage": "Global (1981-present, ~0.5x0.625 deg daily)",
+      "variable": "PRECTOTCORR (mm/day)",
+      "license": "Public Domain (NASA POWER)"
+    },
+    "open_meteo_era5": {
+      "source": "open_meteo_era5",
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "available": true,
+      "auth_required": false,
+      "coverage": "Global (1940-present, ERA5-Land ~9-11 km daily)",
+      "variable": "precipitation_sum (mm)",
+      "license": "CC-BY 4.0 (Open-Meteo / Copernicus ERA5)"
+    },
+    "nasa_gpm_imerg": {
+      "source": "nasa_gpm_imerg",
+      "url": "https://gpm.nasa.gov/data/imerg",
+      "available": false,
+      "metadata_search_available": true,
+      "auth_required": true,
+      "auth_configured": false,
+      "required_env_vars": [
+        "EARTHDATA_TOKEN (or EARTHDATA_USERNAME + EARTHDATA_PASSWORD)"
+      ],
+      "coverage": "Global 60S-60N (0.1 deg ~10 km daily, 2000-present)",
+      "variable": "precipitation (mm/day)",
+      "note": "CMR metadata reachable; granule download requires NASA Earthdata credentials."
+    },
+    "sentinel1_sar_rtc": {
+      "source": "sentinel1_sar_rtc",
+      "url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-1-rtc",
+      "available": true,
+      "auth_required": false,
+      "coverage": "Global land surfaces (10m-30m RTC, 2014-present, 6-12 day revisit)",
+      "license": "CC-BY 4.0 / Copernicus Sentinel Data",
+      "sample_count": 2,
+      "error": null
+    },
+    "copernicus_dem_glo30": {
+      "source": "copernicus_dem_glo30",
+      "url": "https://copernicus-dem-30m.s3.amazonaws.com",
+      "available": true,
+      "auth_required": false,
+      "coverage": "Global including all of India (~30m GLO-30 COG)",
+      "variables": [
+        "elevation_m",
+        "slope_deg (derived)"
+      ],
+      "license": "Free public access (Copernicus / ESA / Airbus)",
+      "sample": {
+        "source": "copernicus_dem_glo30",
+        "origin": "local",
+        "tile": "Copernicus_DSM_COG_10_N26_00_E091_00_DEM",
+        "elevation_m": 55.67,
+        "slope_deg": 4.817,
+        "spatial_resolution": "~30 m (1 arc-second, EPSG:4326)"
+      }
+    },
+    "srtm_terrarium_dem": {
+      "source": "srtm_terrarium_dem",
+      "url": "https://s3.amazonaws.com/elevation-tiles-prod/geotiff",
+      "available": true,
+      "http_status": 200,
+      "auth_required": false,
+      "coverage": "Global including India (SRTM/GMTED blended GeoTIFF tiles)",
+      "license": "Open Data (AWS Terrain Tiles)",
+      "error": null
+    },
+    "esa_worldcover_2021": {
+      "source": "esa_worldcover_2021",
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map",
+      "available": true,
+      "auth_required": false,
+      "coverage": "Global including all of India (10m, 2021 v200 COG)",
+      "license": "CC-BY 4.0 (ESA WorldCover consortium)",
+      "sample": {
+        "source": "esa_worldcover_2021",
+        "origin": "aws_s3_cog",
+        "tile": "ESA_WorldCover_10m_2021_v200_N24E090_Map",
+        "land_cover": 50,
+        "land_cover_label": "Built-up",
+        "spatial_resolution": "10 m (EPSG:4326)"
+      }
+    },
+    "hydrorivers_v10_asia": {
+      "source": "hydrorivers_v10_asia",
+      "url": "https://www.hydrosheds.org/products/hydrorivers",
+      "available": true,
+      "auth_required": false,
+      "feature_count": 1428959,
+      "crs": "EPSG:4326",
+      "bounds": [
+        57.63958333333335,
+        1.2729166666666387,
+        150.4687499999985,
+        55.89999999999909
+      ],
+      "coverage": "Asia including 100% of India (HydroRIVERS v1.0)",
+      "license": "Free for non-commercial & academic use (HydroSHEDS)"
+    },
+    "historical_flood_inventories": {
+      "source": "historical_flood_inventories",
+      "india_flood_inventory_v3": {
+        "available": true,
+        "path": "C:\\Users\\VvidyasagarM\\Downloads\\Flood-Prediction-and-GIS--main\\Flood-Prediction-and-GIS--main\\backend\\data\\raw\\flood_inventory\\India_Flood_Inventory_v3.csv",
+        "record_count": 6876,
+        "date_coverage": [
+          "1967-07-02",
+          "2023-09-12"
+        ],
+        "note": "All 6,876 rows are IMD flood events (class 1 only; no non-flood labels in source CSV)."
+      },
+      "dartmouth_flood_observatory": {
+        "source": "dartmouth_flood_observatory",
+        "url": "https://floodobservatory.colorado.edu/Version3/FloodArchive.xlsx",
+        "available": false,
+        "http_status": null,
+        "auth_required": false,
+        "coverage": "Global major flood events (1985-present)",
+        "error": "HTTPSConnectionPool(host='floodobservatory.colorado.edu', port=443): Max retries exceeded with url: /Version3/FloodArchive.xlsx (Caused by ConnectTimeoutError(<HTTPSConnection(host='floodobservatory.colorado.edu', port=443) at 0x14ab6ce8980>, 'Connection to floodobservatory.colorado.edu timed out. (connect timeout=10)'))"
+      },
+      "global_flood_database": {
+        "source": "global_flood_database",
+        "url": "https://global-flood-database.cloudtostreet.ai/",
+        "available": true,
+        "http_status": 200,
+        "auth_required": false,
+        "coverage": "Global satellite-observed flood events (2000-2018, MODIS 250m)",
+        "note": "Public portal reachable; raster exports hosted via Earth Engine (GLOBAL_FLOOD_DB/MODIS_EVENTS/V1).",
+        "error": null
+      }
+    }
+  }
+}

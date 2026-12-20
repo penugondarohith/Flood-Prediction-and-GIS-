@@ -27,13 +27,34 @@ class IndiaPredictionTests(unittest.TestCase):
         self.geometry_patch.stop()
 
     def test_status_keeps_prediction_unavailable_pending_approved_data(self):
-        response = self.client.get("/api/india-prediction/status")
+        with patch(
+            "models.model_registry.get_model_metadata",
+            return_value={"training_status": "blocked", "reason": "Awaiting approved data."},
+        ):
+            response = self.client.get("/api/india-prediction/status")
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json["available"])
         self.assertEqual(response.json["status"], "awaiting_approved_data")
         self.assertEqual(response.json["geographic_scope"], "India")
         self.assertTrue(response.json["missing_requirements"])
+
+    def test_status_reports_ready_when_validated_india_model_exists(self):
+        with patch(
+            "models.model_registry.get_model_metadata",
+            return_value={
+                "training_status": "trained",
+                "geographic_scope_validated": True,
+                "model_version": "test-india-v1",
+                "selected_model": "Random Forest",
+                "geographic_scope_india_states": ["Assam", "Bihar"],
+                "training_record_count": 639,
+            },
+        ), patch.object(service, "INDIA_BOUNDARY_PATH", service.INDIA_BOUNDARY_PATH):
+            response = self.client.get("/api/india-prediction/status")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json["available"])
+        self.assertEqual(response.json["status"], "ready")
 
     def test_location_endpoint_accepts_valid_indian_coordinates(self):
         response = self.client.post(

@@ -27,12 +27,35 @@ _INDIA_GEOMETRY_LOCK = threading.Lock()
 
 
 def get_prediction_status() -> dict[str, Any]:
-    """Report module-local readiness without relying on artifacts from other phases."""
+    """Report module-local readiness based on validated India boundary and trained model artifacts."""
+    from models.model_registry import get_model_metadata
+
     boundary_available = INDIA_BOUNDARY_PATH.is_file()
+    meta = get_model_metadata()
+    trained = meta.get("training_status") == "trained" and bool(meta.get("geographic_scope_validated"))
+    states = meta.get("geographic_scope_india_states") or []
+
+    if trained and boundary_available:
+        return {
+            "available": True,
+            "status": "ready",
+            "training_status": "trained",
+            "geographic_scope": "India",
+            "boundary_available": True,
+            "model_version": meta.get("model_version"),
+            "selected_model": meta.get("selected_model"),
+            "states_covered": states,
+            "training_record_count": meta.get("training_record_count", 0),
+            "calibrated_risk_thresholds": meta.get("calibrated_risk_thresholds"),
+            "input_features": meta.get("input_features", []),
+            "reason": None,
+            "missing_requirements": [],
+        }
+
     return {
         "available": False,
         "status": "awaiting_approved_data",
-        "training_status": "blocked",
+        "training_status": meta.get("training_status", "blocked"),
         "geographic_scope": "India",
         "boundary_available": boundary_available,
         "reason": (

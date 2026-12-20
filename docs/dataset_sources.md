@@ -1,117 +1,32 @@
-# Dataset Sources — Assam Flood Model
+# Dataset Sources & Provenance
 
-This guide records the verified local data status and the steps for obtaining the missing training sources. Keep downloaded source files under `backend/data/raw/`; do not commit large rasters or geodatabases.
+| Dataset | Official URL | Variables & Units | Spatial / Temporal Coverage | Auth Required | License |
+|---|---|---|---|---|---|
+| **Sentinel-1 SAR RTC** (Microsoft Planetary Computer) | https://planetarycomputer.microsoft.com/dataset/sentinel-1-rtc | VV / VH backscatter (converted to dB) | Global land, 10–30 m, 2014–present | No (public SAS token) | CC-BY 4.0 / Copernicus |
+| **Copernicus DEM GLO-30 COG** (AWS S3) | https://copernicus-dem-30m.s3.amazonaws.com/ | Elevation (m); slope (degrees, derived) | Global incl. 100% India, ~30 m | No | Free public access |
+| **ESA WorldCover 2021 v200** (AWS S3) | https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ | Land-cover class codes (10–100) | Global incl. 100% India, 10 m, 2021 | No | CC-BY 4.0 |
+| **HydroRIVERS v10 Asia** (HydroSHEDS) | https://www.hydrosheds.org/products/hydrorivers | River centerlines, flow order, discharge; metric distance (m) | Asia incl. 100% India (1,428,959 reaches) | No (local GDB) | Free academic/non-commercial |
+| **NASA POWER Daily API** | https://power.larc.nasa.gov/api/temporal/daily/point | `PRECTOTCORR` daily & 3/7/15/30d rainfall (mm) | Global, 0.5°×0.625°, 1981–present | No | Public Domain |
+| **Open-Meteo ERA5 Archive & Forecast** | https://archive-api.open-meteo.com/v1/archive | `precipitation_sum` daily & rolling windows + 7-day forecast (mm) | Global, ~9–11 km, 1940–present | No | CC-BY 4.0 |
+| **NASA GPM IMERG (CMR Metadata)** | https://gpm.nasa.gov/data/imerg | `GPM_3IMERGDF` daily rainfall (mm/day) | Global 60°S–60°N, 0.1°, 2000–present | Yes (`EARTHDATA_TOKEN`) for granule download | NASA Open Data |
+| **SRTM / AWS Terrarium DEM** | https://s3.amazonaws.com/elevation-tiles-prod/geotiff | Elevation GeoTIFF tiles (secondary fallback) | Global incl. India | No | Open Data |
+| **India Flood Inventory v3 (IMD)** | Local repo (`India_Flood_Inventory_v3.csv`) | Historical flood events (class 1 only), 1967–2023 | 6,876 IMD records across India | No | Preserved project dataset |
+| **Survey of India District Boundaries** | Local repo (`district_nwic.shp`, `india_boundary.geojson`) | 733 district polygons + India union boundary | India (EPSG:7755 → EPSG:4326) | No | Preserved project dataset |
+| **Dartmouth Flood Observatory** | https://floodobservatory.colorado.edu/Version3/FloodArchive.xlsx | Global major flood events (1985–present) | Global (endpoint intermittently times out; handled gracefully) | No | Academic research |
+| **Global Flood Database** | https://global-flood-database.cloudtostreet.ai/ | MODIS 250 m satellite flood maps (2000–2018) | Global (raster export requires GEE) | Optional GEE | CC-BY 4.0 |
 
-## Current local status
+## ESA WorldCover 2021 Class Encoding
 
-| Dataset | Status | Notes |
-|---|---|---|
-| India Flood Inventory | Present | The CSV is readable, but has no valid event coordinates or explicit binary flood target. It cannot alone produce model training labels. |
-| HydroRIVERS Asia | Present and verified | The `HydroRIVERS_v10_as.gdb` layer is EPSG:4326 and has river features intersecting the Assam boundary. The Arctic `ar` geodatabase is not suitable for Assam. |
-| Copernicus DEM | Incomplete | One valid tile covers 91–92°E, 26–27°N only. More tiles are needed for statewide coverage; slope is derived from the DEM. |
-| ESA WorldCover | Incomplete | Only the N24E096 and N27E096 tiles are present. Six additional tiles are linked below for full Assam coverage. |
-| Flood labels and coordinates | Missing | The Global Flood Database (GFD) must be queried and exported through Earth Engine. It is not a direct ZIP download. |
-| Regional daily rainfall | Missing | Existing point files cover isolated locations; the 2025 regional POWER file contains precipitable water (`PW`), not rainfall. The empty IMD NetCDF file is unusable. |
-
-The existing flood inventory has no valid latitude/longitude values and no confirmed non-flood observations. Do not infer a `0` label from the absence of a flood-inventory record.
-
-## 1. Get georeferenced flood observations from GFD
-
-The [Global Flood Database v1](https://developers.google.com/earth-engine/datasets/catalog/GLOBAL_FLOOD_DB_MODIS_EVENTS_V1) contains mapped flood events from 2000–2018. It is accessed as the Earth Engine collection `GLOBAL_FLOOD_DB/MODIS_EVENTS/V1`, not as a standalone Assam download. Its license is CC BY-NC 4.0; check that those terms fit the intended use.
-
-### Register and open the dataset
-
-1. Sign in to the intended Google account and open [Earth Engine registration](https://console.cloud.google.com/earth-engine).
-2. At the Earth Engine welcome screen, choose **I WANT TO REGISTER A NEW PROJECT** if there is no authorized project. Follow the prompts and register it for the appropriate use. If you already have an authorized project, choose the existing-project option instead.
-3. After registration is complete, open the [GFD Code Editor example](https://code.earthengine.google.com/?scriptPath=Examples:Datasets/GLOBAL_FLOOD_DB/GLOBAL_FLOOD_DB_MODIS_EVENTS_V1). If the editor asks for a Cloud project, select the one just registered.
-4. Run this in the Code Editor to check whether GFD has events overlapping Assam:
-
-```javascript
-var assam = ee.Geometry.Rectangle(
-  [89.69866, 24.13614, 96.01788, 27.97148], null, false
-);
-var events = ee.ImageCollection('GLOBAL_FLOOD_DB/MODIS_EVENTS/V1')
-  .filterBounds(assam);
-
-print('GFD events overlapping Assam:', events.size());
-Map.centerObject(assam, 7);
-```
-
-Check the Console count before exporting. If it is zero, this collection has no intersecting event for that geometry, so do not export an empty image.
-
-### Export an event to Google Drive
-
-After confirming the event count is greater than zero, run this test export. It exports the first intersecting event; repeat with the other relevant events for a useful training sample.
-
-```javascript
-var event = ee.Image(events.first());
-print('Exported event ID:', event.get('id'));
-
-Export.image.toDrive({
-  image: event
-    .select(['flooded', 'jrc_perm_water', 'clear_perc'])
-    .clip(assam),
-  description: 'GFD_Assam_test',
-  folder: 'GFD_Assam',
-  fileNamePrefix: 'GFD_Assam_test',
-  region: assam,
-  scale: 30,
-  maxPixels: 1e13
-});
-```
-
-Open the **Tasks** tab, click **Run** on the export, and authorize it. When the task completes, download the GeoTIFF from the `GFD_Assam` folder in Google Drive and put it under `backend/data/raw/flood_masks/`.
-
-The `flooded` band records surface-water observations. Exclude permanent water with `jrc_perm_water`, and use `clear_perc` when deciding which dry observations are trustworthy negatives. Preserve each event ID/date when preparing samples.
-
-## 2. Get daily rainfall from NASA POWER
-
-The NASA POWER daily API allows **at most 366 days per request**. A request for 2000–2018 in one URL fails with “Please do not request a time period greater than 366 days.” Download one calendar year at a time instead.
-
-[Direct CSV for 2000](https://power.larc.nasa.gov/api/temporal/daily/regional?parameters=PRECTOTCORR&community=AG&longitude-min=89&longitude-max=97&latitude-min=24&latitude-max=28&start=20000101&end=20001231&format=CSV)
-
-To download each year from 2000 through 2018 in Windows PowerShell, open PowerShell in the repository root and run:
-
-```powershell
-$ErrorActionPreference = 'Stop'
-$outDir = 'backend\data\raw\rainfall'
-New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-
-for ($year = 2000; $year -le 2018; $year++) {
-    $start = '{0}0101' -f $year
-    $end = '{0}1231' -f $year
-    $url = 'https://power.larc.nasa.gov/api/temporal/daily/regional?parameters=PRECTOTCORR&community=AG&longitude-min=89&longitude-max=97&latitude-min=24&latitude-max=28&start={0}&end={1}&format=CSV' -f $start, $end
-    $outFile = Join-Path $outDir ('POWER_Assam_{0}.csv' -f $year)
-
-    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $outFile
-
-    if (-not (Select-String -Quiet -Path $outFile -Pattern '^LAT,LON,YEAR,DOY,PRECTOTCORR$')) {
-        throw "NASA POWER did not return the expected CSV for $year. Check the response in $outFile."
-    }
-
-    Write-Host "Downloaded and validated $year"
-}
-```
-
-Each output is a regional daily grid with `PRECTOTCORR` (corrected precipitation, mm/day), latitude, longitude, year and day-of-year. The grid is coarser than IMD's 0.25° data, but provides spatial coverage rather than one point. If opening a direct link in a browser displays CSV text, use **Save as**; the PowerShell method saves each yearly response directly.
-
-The [IMD 0.25° rainfall page](https://www.imdpune.gov.in/cmpg/Griddata/Rainfall_25_NetCDF.html) is an alternative: select and download individual years there. Do not use the current zero-byte `RF25_indselect_rfp25.nc`.
-
-## Remaining spatial coverage
-
-### Copernicus DEM
-
-Use the [Copernicus DEM AWS registry](https://registry.opendata.aws/copernicus-dem/) or its [STAC catalog](https://copernicus-dem-30m-stac.s3.amazonaws.com/) to obtain the one-degree tiles intersecting the study locations. The existing tile is only the Guwahati-area tile; it does not cover all Assam. A [direct example tile](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N26_00_E091_00_DEM/Copernicus_DSM_COG_10_N26_00_E091_00_DEM.tif) shows the file layout. Derive slope from the downloaded DEM tiles.
-
-### ESA WorldCover
-
-The following six 10 m tiles are missing from the local folder:
-
-- [N24E087](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N24E087_Map.tif), [N24E090](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N24E090_Map.tif), [N24E093](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N24E093_Map.tif)
-- [N27E087](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E087_Map.tif), [N27E090](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E090_Map.tif), [N27E093](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E093_Map.tif)
-
-The 2021 land-cover layer post-dates GFD's 2000–2018 events. Treat it as a current/static susceptibility feature, not as the historical land cover at each event date.
-
-## Before training
-
-All layers must be matched to georeferenced event observations and dates. The final table needs valid coordinates, rainfall, elevation, derived slope, river distance, land cover, and defensible flood (`1`) and observed non-flood (`0`) labels. Downloading source layers alone does not create that model-ready table.
+| Code | Category |
+|---|---|
+| 10 | Tree cover |
+| 20 | Shrubland |
+| 30 | Grassland |
+| 40 | Cropland |
+| 50 | Built-up |
+| 60 | Bare / sparse vegetation |
+| 70 | Snow and ice |
+| 80 | Permanent water bodies |
+| 90 | Herbaceous wetland |
+| 95 | Mangroves |
+| 100 | Moss and lichen |

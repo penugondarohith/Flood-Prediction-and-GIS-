@@ -127,14 +127,15 @@ class PredictionDashboardTests(unittest.TestCase):
         self.assertIn("Coordinates and target labels are missing.", response.json["missing_requirements"])
 
     def test_prediction_and_observation_endpoints_have_independent_shapes(self):
+        import api.gis_routes as gis_routes
         with (
             patch.object(
-                app_module,
+                gis_routes,
                 "load_observed_locations",
                 return_value={"available": True, "data_type": "observed_locations", "count": 688},
             ),
             patch.object(
-                app_module,
+                gis_routes,
                 "load_model_predictions",
                 return_value={"available": False, "data_type": "model_predictions", "count": 0},
             ),

@@ -5,6 +5,7 @@ __pycache__/
 *.py[cod]
 *.pyd
 *.egg-info/
+.mplconfig/
 
 # Node / frontend
 node_modules/
@@ -20,33 +21,34 @@ dist/
 *.log
 *.tmp
 *.temp
-backend/data/processed/*
-!backend/data/processed/flood_locations.geojson
-backend/models/*
-backend/notebooks/.ipynb_checkpoints/
+*.crdownload
+.vercel
 
-# OS/editor
-.DS_Store
-Thumbs.db
-.vscode/
-
-# Large raw geospatial datasets
+# Backend caches & temp raw downloads
+backend/data/metadata/http_cache/
 backend/data/raw/
 WORLDCOVER/
 HydroRIVERS_v10_as.gdb/
+HydroRIVERS_v10_ar.gdb/
 *.tif
 *.shp
 *.dbf
 *.zip
+*.nc
+
+# Keep curated processed GeoJSONs & verified small datasets tracked
+backend/data/processed/*
+!backend/data/processed/flood_locations.geojson
+!backend/data/processed/flood_extent.geojson
+!backend/data/processed/flood_predictions.geojson
+!backend/data/processed/flood_model_dataset.csv
+!backend/data/processed/dataset_metadata.json
+
+# Allow tracked model metadata & compact artifacts; ignore huge checkpoints
+backend/notebooks/.ipynb_checkpoints/
 
 # SQLite database files
-backend/database/predictions.db
+backend/database/*.db
 backend/database/*.db-journal
 backend/database/*.db-wal
 backend/database/*.db-shm
-backend/database/weather_cache.db
-backend/database/weather_cache.db-journal
-backend/database/weather_cache.db-wal
-backend/database/weather_cache.db-shm
-
-.vercel

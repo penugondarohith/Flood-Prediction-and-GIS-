@@ -1,7 +1,11 @@
 {
+  "preprocessing_status": "blocked",
+  "processing_notes": [
+    "Filtered State to Assam records for the configured study region."
+  ],
   "discovered_dataset_files": [
     {
-      "file": "C:\\Users\\VvidyasagarM\\Downloads\\Flood-Prediction-and-GIS--main\\Flood-Prediction-and-GIS--main\\backend\\data\\raw\\boundaries\\district_nwic.GeoJSON",
+      "file": "boundaries/district_nwic.GeoJSON",
       "format": "geojson",
       "rows": 733,
       "columns": 12,
@@ -39,7 +43,7 @@
       "crs": "EPSG:7755"
     },
     {
-      "file": "C:\\Users\\VvidyasagarM\\Downloads\\Flood-Prediction-and-GIS--main\\Flood-Prediction-and-GIS--main\\backend\\data\\raw\\boundaries\\district_nwic.shp",
+      "file": "boundaries/district_nwic.shp",
       "format": "shp",
       "rows": 733,
       "columns": 12,
@@ -77,7 +81,7 @@
       "crs": "EPSG:7755"
     },
     {
-      "file": "C:\\Users\\VvidyasagarM\\Downloads\\Flood-Prediction-and-GIS--main\\Flood-Prediction-and-GIS--main\\backend\\data\\raw\\flood_inventory\\District_FloodedArea.csv",
+      "file": "District_FloodedArea.csv",
       "format": "csv",
       "rows": 732,
       "columns": 4,
@@ -99,7 +103,7 @@
       "crs": "None"
     },
     {
-      "file": "C:\\Users\\VvidyasagarM\\Downloads\\Flood-Prediction-and-GIS--main\\Flood-Prediction-and-GIS--main\\backend\\data\\raw\\flood_inventory\\District_FloodImpact.csv",
+      "file": "District_FloodImpact.csv",
       "format": "csv",
       "rows": 732,
       "columns": 5,
@@ -127,7 +131,133 @@
       "crs": "None"
     },
     {
-      "file": "C:\\Users\\VvidyasagarM\\Downloads\\Flood-Prediction-and-GIS--main\\Flood-Prediction-and-GIS--main\\backend\\data\\raw\\flood_inventory\\India_Flood_Inventory_v3.csv",
+      "file": "district_nwic_geojson/district_nwic.GeoJSON",
+      "format": "geojson",
+      "rows": 733,
+      "columns": 12,
+      "column_names": [
+        "id",
+        "objectid",
+        "state",
+        "stcode",
+        "district",
+        "dtcode",
+        "shape_length",
+        "shape_area",
+        "ds_name",
+        "src_agency",
+        "state_name",
+        "geometry"
+      ],
+      "data_types": {
+        "id": "int32",
+        "objectid": "int32",
+        "state": "str",
+        "stcode": "str",
+        "district": "str",
+        "dtcode": "str",
+        "shape_length": "float64",
+        "shape_area": "float64",
+        "ds_name": "str",
+        "src_agency": "str",
+        "state_name": "str",
+        "geometry": "geometry"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "EPSG:7755"
+    },
+    {
+      "file": "district_nwic_shp/district_nwic.shp",
+      "format": "shp",
+      "rows": 733,
+      "columns": 12,
+      "column_names": [
+        "id",
+        "objectid",
+        "state",
+        "stcode",
+        "district",
+        "dtcode",
+        "shape_leng",
+        "shape_area",
+        "ds_name",
+        "src_agency",
+        "state_name",
+        "geometry"
+      ],
+      "data_types": {
+        "id": "int64",
+        "objectid": "float64",
+        "state": "str",
+        "stcode": "str",
+        "district": "str",
+        "dtcode": "str",
+        "shape_leng": "float64",
+        "shape_area": "float64",
+        "ds_name": "str",
+        "src_agency": "str",
+        "state_name": "str",
+        "geometry": "geometry"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "EPSG:7755"
+    },
+    {
+      "file": "flood_inventory/District_FloodedArea.csv",
+      "format": "csv",
+      "rows": 732,
+      "columns": 4,
+      "column_names": [
+        "Dist_Name",
+        "Percent_Flooded_Area",
+        "Parmanent_Water",
+        "Corrected_Percent_Flooded_Area"
+      ],
+      "data_types": {
+        "Dist_Name": "str",
+        "Percent_Flooded_Area": "float64",
+        "Parmanent_Water": "float64",
+        "Corrected_Percent_Flooded_Area": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "flood_inventory/District_FloodImpact.csv",
+      "format": "csv",
+      "rows": 732,
+      "columns": 5,
+      "column_names": [
+        "Dist_Name",
+        "Human_fatality",
+        "Human_injured",
+        "Population",
+        "Mean_Flood_Duration"
+      ],
+      "data_types": {
+        "Dist_Name": "str",
+        "Human_fatality": "int64",
+        "Human_injured": "int64",
+        "Population": "int64",
+        "Mean_Flood_Duration": "float64"
+      },
+      "missing_values": {
+        "Mean_Flood_Duration": 11
+      },
+      "missing_percentages": {
+        "Mean_Flood_Duration": 1.503
+      },
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "flood_inventory/India_Flood_Inventory_v3.csv",
       "format": "csv",
       "rows": 6876,
       "columns": 23,
@@ -227,7 +357,207 @@
       "crs": "None"
     },
     {
-      "file": "C:\\Users\\VvidyasagarM\\Downloads\\Flood-Prediction-and-GIS--main\\Flood-Prediction-and-GIS--main\\backend\\data\\raw\\rainfall\\POWER_Point_Daily_20200101_20241231_017d39N_078d49E_LST.csv",
+      "file": "flood_predictions_report.csv",
+      "format": "csv",
+      "rows": 1,
+      "columns": 13,
+      "column_names": [
+        "id",
+        "created_at",
+        "latitude",
+        "longitude",
+        "rainfall",
+        "elevation",
+        "slope",
+        "river_distance",
+        "land_cover",
+        "predicted_class",
+        "predicted_label",
+        "flood_probability",
+        "risk_category"
+      ],
+      "data_types": {
+        "id": "int64",
+        "created_at": "str",
+        "latitude": "float64",
+        "longitude": "float64",
+        "rainfall": "float64",
+        "elevation": "float64",
+        "slope": "float64",
+        "river_distance": "float64",
+        "land_cover": "str",
+        "predicted_class": "int64",
+        "predicted_label": "str",
+        "flood_probability": "float64",
+        "risk_category": "str"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "India_Flood_Inventory_v3.csv",
+      "format": "csv",
+      "rows": 6876,
+      "columns": 23,
+      "column_names": [
+        "Unnamed: 0",
+        "UEI",
+        "Start Date",
+        "End Date",
+        "Duration(Days)",
+        "Main Cause",
+        "Location",
+        "Districts",
+        "State",
+        "Latitude",
+        "Longitude",
+        "Severity",
+        "Area Affected",
+        "Human fatality",
+        "Human injured",
+        "Human Displaced",
+        "Animal Fatality",
+        "Description of Casualties/injured",
+        "Extent of damage ",
+        "Event Source",
+        "Event Souce ID",
+        "District_LGD_Codes",
+        "State_Codes"
+      ],
+      "data_types": {
+        "Unnamed: 0": "int64",
+        "UEI": "str",
+        "Start Date": "str",
+        "End Date": "str",
+        "Duration(Days)": "float64",
+        "Main Cause": "str",
+        "Location": "float64",
+        "Districts": "str",
+        "State": "str",
+        "Latitude": "float64",
+        "Longitude": "float64",
+        "Severity": "float64",
+        "Area Affected": "float64",
+        "Human fatality": "float64",
+        "Human injured": "float64",
+        "Human Displaced": "str",
+        "Animal Fatality": "str",
+        "Description of Casualties/injured": "str",
+        "Extent of damage ": "str",
+        "Event Source": "str",
+        "Event Souce ID": "float64",
+        "District_LGD_Codes": "str",
+        "State_Codes": "str"
+      },
+      "missing_values": {
+        "Start Date": 20,
+        "End Date": 20,
+        "Duration(Days)": 19,
+        "Main Cause": 31,
+        "Location": 6876,
+        "Districts": 59,
+        "Latitude": 6876,
+        "Longitude": 6876,
+        "Severity": 6876,
+        "Area Affected": 6876,
+        "Human fatality": 3106,
+        "Human injured": 5818,
+        "Human Displaced": 6754,
+        "Animal Fatality": 6305,
+        "Description of Casualties/injured": 3609,
+        "Extent of damage ": 3121,
+        "Event Souce ID": 6876,
+        "District_LGD_Codes": 304,
+        "State_Codes": 258
+      },
+      "missing_percentages": {
+        "Start Date": 0.291,
+        "End Date": 0.291,
+        "Duration(Days)": 0.276,
+        "Main Cause": 0.451,
+        "Location": 100.0,
+        "Districts": 0.858,
+        "Latitude": 100.0,
+        "Longitude": 100.0,
+        "Severity": 100.0,
+        "Area Affected": 100.0,
+        "Human fatality": 45.172,
+        "Human injured": 84.613,
+        "Human Displaced": 98.226,
+        "Animal Fatality": 91.696,
+        "Description of Casualties/injured": 52.487,
+        "Extent of damage ": 45.39,
+        "Event Souce ID": 100.0,
+        "District_LGD_Codes": 4.421,
+        "State_Codes": 3.752
+      },
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "POWER_Point_Daily_20200101_20201231_026d14N_092d94E_LST.csv",
+      "format": "csv",
+      "rows": 366,
+      "columns": 3,
+      "column_names": [
+        "YEAR",
+        "DOY",
+        "PRECTOTCORR"
+      ],
+      "data_types": {
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PRECTOTCORR": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "POWER_Point_Daily_20200101_20241231_013d08N_080d27E_LST.csv",
+      "format": "csv",
+      "rows": 1827,
+      "columns": 3,
+      "column_names": [
+        "YEAR",
+        "DOY",
+        "PRECTOTCORR"
+      ],
+      "data_types": {
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PRECTOTCORR": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "POWER_Point_Daily_20200101_20241231_017d39N_078d49E_LST (1).csv",
+      "format": "csv",
+      "rows": 1827,
+      "columns": 3,
+      "column_names": [
+        "YEAR",
+        "DOY",
+        "PRECTOTCORR"
+      ],
+      "data_types": {
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PRECTOTCORR": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "POWER_Point_Daily_20200101_20241231_017d39N_078d49E_LST.csv",
       "format": "csv",
       "rows": 1827,
       "columns": 8,
@@ -257,7 +587,121 @@
       "crs": "None"
     },
     {
-      "file": "C:\\Users\\VvidyasagarM\\Downloads\\Flood-Prediction-and-GIS--main\\Flood-Prediction-and-GIS--main\\backend\\data\\raw\\rainfall\\POWER_Regional_Daily_20250101_20251231.csv",
+      "file": "POWER_Point_Daily_20200101_20241231_019d08N_072d88E_LST.csv",
+      "format": "csv",
+      "rows": 1827,
+      "columns": 3,
+      "column_names": [
+        "YEAR",
+        "DOY",
+        "PRECTOTCORR"
+      ],
+      "data_types": {
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PRECTOTCORR": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "POWER_Point_Daily_20200101_20241231_026d14N_091d74E_LST (1).csv",
+      "format": "csv",
+      "rows": 1827,
+      "columns": 3,
+      "column_names": [
+        "YEAR",
+        "DOY",
+        "PRECTOTCORR"
+      ],
+      "data_types": {
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PRECTOTCORR": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "POWER_Point_Daily_20200101_20241231_026d14N_091d74E_LST.csv",
+      "format": "csv",
+      "rows": 1827,
+      "columns": 3,
+      "column_names": [
+        "YEAR",
+        "DOY",
+        "PRECTOTCORR"
+      ],
+      "data_types": {
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PRECTOTCORR": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "POWER_Regional_Daily_20250101_20251231.csv",
+      "format": "csv",
+      "rows": 10220,
+      "columns": 5,
+      "column_names": [
+        "LAT",
+        "LON",
+        "YEAR",
+        "DOY",
+        "PW"
+      ],
+      "data_types": {
+        "LAT": "float64",
+        "LON": "float64",
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PW": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "rainfall/POWER_Point_Daily_20200101_20241231_017d39N_078d49E_LST.csv",
+      "format": "csv",
+      "rows": 1827,
+      "columns": 8,
+      "column_names": [
+        "YEAR",
+        "DOY",
+        "PRECTOTCORR",
+        "T2M",
+        "T2M_MAX",
+        "T2M_MIN",
+        "RH2M",
+        "WS2M"
+      ],
+      "data_types": {
+        "YEAR": "int64",
+        "DOY": "int64",
+        "PRECTOTCORR": "float64",
+        "T2M": "float64",
+        "T2M_MAX": "float64",
+        "T2M_MIN": "float64",
+        "RH2M": "float64",
+        "WS2M": "float64"
+      },
+      "missing_values": {},
+      "missing_percentages": {},
+      "duplicate_records": 0,
+      "crs": "None"
+    },
+    {
+      "file": "rainfall/POWER_Regional_Daily_20250101_20251231.csv",
       "format": "csv",
       "rows": 10220,
       "columns": 5,
@@ -281,6 +725,18 @@
       "crs": "None"
     }
   ],
+  "incomplete_download_files": [
+    "ESA_WorldCover_10m_2021_v200_N24E090_Map (1).tif.crdownload",
+    "ESA_WorldCover_10m_2021_v200_N24E090_Map (2).tif.crdownload",
+    "ESA_WorldCover_10m_2021_v200_N24E090_Map.tif.crdownload",
+    "ESA_WorldCover_10m_2021_v200_N24E093_Map.tif.crdownload",
+    "ESA_WorldCover_10m_2021_v200_N27E087_Map.tif.crdownload",
+    "ESA_WorldCover_10m_2021_v200_N27E090_Map.tif.crdownload",
+    "ESA_WorldCover_10m_2021_v200_N27E093_Map.tif.crdownload",
+    "India_Flood_Inventory_v3.csv.crdownload",
+    "Unconfirmed 684151.crdownload",
+    "Unconfirmed 708455.crdownload"
+  ],
   "expected_sources": [
     "India Flood Inventory",
     "NASA POWER precipitation",
@@ -289,14 +745,207 @@
     "ESA WorldCover"
   ],
   "raw_record_count": 916,
-  "missing_or_unavailable_sources": [
-    "Copernicus DEM",
-    "HydroRIVERS",
-    "ESA WorldCover"
-  ],
+  "sources": {
+    "flood_inventory": {
+      "files": [
+        "District_FloodedArea.csv",
+        "District_FloodImpact.csv",
+        "flood_inventory/District_FloodedArea.csv",
+        "flood_inventory/District_FloodImpact.csv",
+        "flood_inventory/India_Flood_Inventory_v3.csv",
+        "flood_predictions_report.csv",
+        "India_Flood_Inventory_v3.csv"
+      ],
+      "valid_coordinates": false,
+      "binary_flood_target": false
+    },
+    "nasa_power_rainfall": {
+      "files": [
+        "POWER_Point_Daily_20200101_20201231_026d14N_092d94E_LST.csv",
+        "POWER_Point_Daily_20200101_20241231_013d08N_080d27E_LST.csv",
+        "POWER_Point_Daily_20200101_20241231_017d39N_078d49E_LST (1).csv",
+        "POWER_Point_Daily_20200101_20241231_017d39N_078d49E_LST.csv",
+        "POWER_Point_Daily_20200101_20241231_019d08N_072d88E_LST.csv",
+        "POWER_Point_Daily_20200101_20241231_026d14N_091d74E_LST (1).csv",
+        "POWER_Point_Daily_20200101_20241231_026d14N_091d74E_LST.csv",
+        "POWER_Regional_Daily_20250101_20251231.csv",
+        "rainfall/POWER_Point_Daily_20200101_20241231_017d39N_078d49E_LST.csv",
+        "rainfall/POWER_Regional_Daily_20250101_20251231.csv"
+      ],
+      "prectotcorr_available": true,
+      "matched_to_observations": false
+    },
+    "copernicus_dem": {
+      "files": [
+        "Copernicus_DSM_COG_10_N26_00_E091_00_DEM (1).tif",
+        "Copernicus_DSM_COG_10_N26_00_E091_00_DEM.tif",
+        "Copernicus_DSM_COG_30_N26_00_E091_00_DEM.tif"
+      ],
+      "elevation_sampled": false,
+      "slope_derived": false
+    },
+    "hydrorivers": {
+      "files": [
+        "HydroRIVERS_TechDoc_v10.pdf",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_TechDoc_v10.pdf",
+        "HydroRIVERS_v10_as.gdb/a00000001.gdbindexes",
+        "HydroRIVERS_v10_as.gdb/a00000001.gdbtable",
+        "HydroRIVERS_v10_as.gdb/a00000001.gdbtablx",
+        "HydroRIVERS_v10_as.gdb/a00000001.TablesByName.atx",
+        "HydroRIVERS_v10_as.gdb/a00000002.gdbtable",
+        "HydroRIVERS_v10_as.gdb/a00000002.gdbtablx",
+        "HydroRIVERS_v10_as.gdb/a00000003.gdbindexes",
+        "HydroRIVERS_v10_as.gdb/a00000003.gdbtable",
+        "HydroRIVERS_v10_as.gdb/a00000003.gdbtablx",
+        "HydroRIVERS_v10_as.gdb/a00000004.CatItemsByPhysicalName.atx",
+        "HydroRIVERS_v10_as.gdb/a00000004.CatItemsByType.atx",
+        "HydroRIVERS_v10_as.gdb/a00000004.FDO_UUID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000004.gdbindexes",
+        "HydroRIVERS_v10_as.gdb/a00000004.gdbtable",
+        "HydroRIVERS_v10_as.gdb/a00000004.gdbtablx",
+        "HydroRIVERS_v10_as.gdb/a00000004.spx",
+        "HydroRIVERS_v10_as.gdb/a00000005.CatItemTypesByName.atx",
+        "HydroRIVERS_v10_as.gdb/a00000005.CatItemTypesByParentTypeID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000005.CatItemTypesByUUID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000005.gdbindexes",
+        "HydroRIVERS_v10_as.gdb/a00000005.gdbtable",
+        "HydroRIVERS_v10_as.gdb/a00000005.gdbtablx",
+        "HydroRIVERS_v10_as.gdb/a00000006.CatRelsByDestinationID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000006.CatRelsByOriginID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000006.CatRelsByType.atx",
+        "HydroRIVERS_v10_as.gdb/a00000006.FDO_UUID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000006.gdbindexes",
+        "HydroRIVERS_v10_as.gdb/a00000006.gdbtable",
+        "HydroRIVERS_v10_as.gdb/a00000006.gdbtablx",
+        "HydroRIVERS_v10_as.gdb/a00000007.CatRelTypesByBackwardLabel.atx",
+        "HydroRIVERS_v10_as.gdb/a00000007.CatRelTypesByDestItemTypeID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000007.CatRelTypesByForwardLabel.atx",
+        "HydroRIVERS_v10_as.gdb/a00000007.CatRelTypesByName.atx",
+        "HydroRIVERS_v10_as.gdb/a00000007.CatRelTypesByOriginItemTypeID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000007.CatRelTypesByUUID.atx",
+        "HydroRIVERS_v10_as.gdb/a00000007.gdbindexes",
+        "HydroRIVERS_v10_as.gdb/a00000007.gdbtable",
+        "HydroRIVERS_v10_as.gdb/a00000007.gdbtablx",
+        "HydroRIVERS_v10_as.gdb/a00000009.gdbindexes",
+        "HydroRIVERS_v10_as.gdb/a00000009.gdbtable",
+        "HydroRIVERS_v10_as.gdb/a00000009.gdbtablx",
+        "HydroRIVERS_v10_as.gdb/a00000009.spx",
+        "HydroRIVERS_v10_as.gdb/gdb",
+        "HydroRIVERS_v10_as.gdb/timestamps",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000001.gdbindexes",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000001.gdbtable",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000001.gdbtablx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000001.TablesByName.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000002.gdbtable",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000002.gdbtablx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000003.gdbindexes",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000003.gdbtable",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000003.gdbtablx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.CatItemsByPhysicalName.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.CatItemsByType.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.FDO_UUID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.gdbindexes",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.gdbtable",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.gdbtablx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.spx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.CatItemTypesByName.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.CatItemTypesByParentTypeID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.CatItemTypesByUUID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.gdbindexes",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.gdbtable",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.gdbtablx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.CatRelsByDestinationID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.CatRelsByOriginID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.CatRelsByType.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.FDO_UUID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.gdbindexes",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.gdbtable",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.gdbtablx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByBackwardLabel.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByDestItemTypeID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByForwardLabel.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByName.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByOriginItemTypeID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByUUID.atx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.gdbindexes",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.gdbtable",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.gdbtablx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000009.gdbindexes",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000009.gdbtable",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000009.gdbtablx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000009.spx",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/gdb",
+        "HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/timestamps",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_TechDoc_v10.pdf",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000001.gdbindexes",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000001.gdbtable",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000001.gdbtablx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000001.TablesByName.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000002.gdbtable",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000002.gdbtablx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000003.gdbindexes",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000003.gdbtable",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000003.gdbtablx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.CatItemsByPhysicalName.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.CatItemsByType.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.FDO_UUID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.gdbindexes",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.gdbtable",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.gdbtablx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000004.spx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.CatItemTypesByName.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.CatItemTypesByParentTypeID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.CatItemTypesByUUID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.gdbindexes",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.gdbtable",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000005.gdbtablx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.CatRelsByDestinationID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.CatRelsByOriginID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.CatRelsByType.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.FDO_UUID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.gdbindexes",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.gdbtable",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000006.gdbtablx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByBackwardLabel.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByDestItemTypeID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByForwardLabel.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByName.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByOriginItemTypeID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.CatRelTypesByUUID.atx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.gdbindexes",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.gdbtable",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000007.gdbtablx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000009.gdbindexes",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000009.gdbtable",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000009.gdbtablx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/a00000009.spx",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/gdb",
+        "rivers/HydroRIVERS_v10_ar.gdb/HydroRIVERS_v10_ar.gdb/timestamps"
+      ],
+      "river_distance_computed": false
+    },
+    "esa_worldcover": {
+      "files": [
+        "ESA_WorldCover_10m_2021_v200_N24E087_Map (1).tif",
+        "ESA_WorldCover_10m_2021_v200_N24E087_Map.tif",
+        "ESA_WorldCover_10m_2021_v200_N24E090_Map (1).tif.crdownload",
+        "ESA_WorldCover_10m_2021_v200_N24E090_Map (2).tif.crdownload",
+        "ESA_WorldCover_10m_2021_v200_N24E090_Map.tif.crdownload",
+        "ESA_WorldCover_10m_2021_v200_N24E093_Map.tif.crdownload",
+        "ESA_WorldCover_10m_2021_v200_N24E096_Map.tif",
+        "ESA_WorldCover_10m_2021_v200_N27E087_Map.tif.crdownload",
+        "ESA_WorldCover_10m_2021_v200_N27E090_Map.tif.crdownload",
+        "ESA_WorldCover_10m_2021_v200_N27E093_Map.tif.crdownload",
+        "ESA_WorldCover_10m_2021_v200_N27E096_Map.tif"
+      ],
+      "land_cover_sampled": false
+    }
+  },
+  "missing_or_unavailable_sources": [],
   "missing_integration_requirements": {
     "valid_coordinates": true,
-    "explicit_binary_target": true,
+    "explicit_binary_target_with_both_classes": true,
+    "model_ready_dataset": true,
     "trained_model_artifact": true
   }
 }

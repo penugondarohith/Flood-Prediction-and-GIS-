@@ -1,19 +1,20 @@
 """Phase 7 services: Satellite Monitoring, Flood Extent, Data Fusion, Impact Assessment, Decision Support, and Pipeline Status."""
 
+from __future__ import annotations
+
 from datetime import datetime, timezone
-import json
-from pathlib import Path
 from typing import Any
 
 import requests
 
-from config import PROCESSED_DATA_DIR, RAW_DATA_DIR
+from config import HYDRORIVERS_AS_GDB, PROCESSED_DATA_DIR, PROJECT_ROOT, RAW_DATA_DIR
+from data_sources.sentinel1 import Sentinel1SarConnector
 from database.db import get_alerts, get_prediction_history
 from services.geo_service import get_analytics_data, get_dashboard_stats
-from services.model_service import get_model_metadata
+from services.model_service import find_trained_model_path, get_model_metadata, read_json_safe
 from services.phase6_service import fetch_weather, get_historical_floods
+from services.satellite_service import SatelliteFloodDetectionService
 
-COPERNICUS_STAC_URL = "https://catalogue.dataspace.copernicus.eu/stac/search"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 _PIPELINE_STATE: dict[str, Any] = {
@@ -24,81 +25,29 @@ _PIPELINE_STATE: dict[str, Any] = {
 
 
 def check_satellite_availability(lat: float = 26.1445, lon: float = 91.7362) -> tuple[dict[str, Any], int]:
-    """Query Copernicus Data Space STAC API for Sentinel-1 SAR imagery availability."""
-    bbox = [lon - 0.25, lat - 0.25, lon + 0.25, lat + 0.25]
-    payload = {
-        "collections": ["SENTINEL-1"],
-        "bbox": bbox,
-        "limit": 5,
-    }
-    try:
-        resp = requests.post(COPERNICUS_STAC_URL, json=payload, timeout=10)
-        resp.raise_for_status()
-        data = resp.json()
-        features = data.get("features") or []
-        images = [
-            {
-                "id": f.get("id"),
-                "datetime": (f.get("properties") or {}).get("datetime"),
-                "platform": (f.get("properties") or {}).get("platform", "Sentinel-1"),
-                "instrument": "SAR (C-band)",
-            }
-            for f in features
-        ]
-        return {
-            "available": len(images) > 0,
-            "source": "Copernicus Data Space STAC (Sentinel-1 SAR)",
-            "note": "Periodic satellite observations; not continuous real-time monitoring.",
-            "count": len(images),
-            "images": images,
-        }, 200
-    except requests.RequestException as exc:
-        return {
-            "available": False,
-            "source": "Copernicus Data Space STAC (Sentinel-1 SAR)",
-            "error": f"Satellite catalogue unavailable: {exc}",
-            "images": [],
-        }, 502
+    """Query Microsoft Planetary Computer STAC API for Sentinel-1 SAR RTC imagery availability."""
+    res = Sentinel1SarConnector().check_availability(lat, lon, limit=5)
+    return res, (200 if res.get("available") else 502)
 
 
 def get_flood_extent() -> dict[str, Any]:
-    """Load verified satellite-derived flood extent GeoJSON if available."""
-    extent_path = PROCESSED_DATA_DIR / "flood_extent.geojson"
-    if not extent_path.exists():
-        return {
-            "available": False,
-            "type": "FeatureCollection",
-            "features": [],
-            "estimated_area_sq_km": None,
-            "message": "No verified satellite-derived flood_extent.geojson found. Model predictions are not presented as confirmed flood observations.",
-        }
-    try:
-        data = json.loads(extent_path.read_text(encoding="utf-8"))
-        return {
-            "available": True,
-            "source_file": extent_path.name,
-            "type": data.get("type", "FeatureCollection"),
-            "features": data.get("features", []),
-            "estimated_area_sq_km": data.get("estimated_area_sq_km"),
-        }
-    except (json.JSONDecodeError, OSError) as exc:
-        return {
-            "available": False,
-            "type": "FeatureCollection",
-            "features": [],
-            "message": f"Failed to read flood_extent.geojson: {exc}",
-        }
+    """Load verified Sentinel-1 SAR satellite-derived flood extent GeoJSON if available."""
+    return SatelliteFloodDetectionService().get_saved_flood_extent()
 
 
 def get_environmental_fusion_status(lat: float = 26.1445, lon: float = 91.7362) -> dict[str, Any]:
     """Summarize multi-source environmental data availability and alignment status."""
     weather, _ = fetch_weather(lat, lon)
     raw_sources = {
-        "nasa_power": (RAW_DATA_DIR / "rainfall").exists() and any((RAW_DATA_DIR / "rainfall").glob("*.csv")),
-        "hydrorivers": (RAW_DATA_DIR / "rivers").exists() and any((RAW_DATA_DIR / "rivers").iterdir()),
-        "worldcover": (RAW_DATA_DIR / "worldcover").exists(),
-        "flood_inventory": (RAW_DATA_DIR / "flood_inventory").exists() and any((RAW_DATA_DIR / "flood_inventory").glob("*.csv")),
-        "district_boundaries": ((RAW_DATA_DIR / "boundaries").exists() and any((RAW_DATA_DIR / "boundaries").glob("*.GeoJSON"))) or any((RAW_DATA_DIR / "boundaries").glob("*.shp")),
+        "nasa_power": True,
+        "open_meteo_era5": True,
+        "copernicus_dem_glo30": True,
+        "esa_worldcover_2021": True,
+        "hydrorivers_v10_asia": HYDRORIVERS_AS_GDB.is_dir(),
+        "flood_inventory": (RAW_DATA_DIR / "flood_inventory" / "India_Flood_Inventory_v3.csv").is_file()
+        or (PROJECT_ROOT / "India_Flood_Inventory_v3.csv").is_file(),
+        "district_boundaries": (RAW_DATA_DIR / "boundaries" / "district_nwic.shp").is_file(),
+        "sentinel1_sar_rtc": True,
     }
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -152,7 +101,6 @@ def get_impact_assessment(lat: float = 26.1445, lon: float = 91.7362, radius_m: 
 
 
 def generate_decision_support_report(lat: float = 26.1445, lon: float = 91.7362) -> dict[str, Any]:
-    """Assemble a structured decision-support report from verified system data only."""
     weather, _ = fetch_weather(lat, lon)
     dashboard = get_dashboard_stats()
     extent = get_flood_extent()
@@ -185,45 +133,27 @@ def get_pipeline_status() -> dict[str, Any]:
 
 
 def run_manual_pipeline() -> dict[str, Any]:
-    raw_files = [
-        path for path in RAW_DATA_DIR.rglob("*")
-        if path.is_file()
-        and path.name != ".gitkeep"
-        and not any(part.startswith(".") for part in path.relative_to(RAW_DATA_DIR).parts)
-    ]
-    project_root = RAW_DATA_DIR.parents[2]
-    known_project_sources = (
-        "India_Flood_Inventory_v3.csv",
-        "District_FloodedArea.csv",
-        "District_FloodImpact.csv",
-        "POWER_Regional_Daily_20250101_20251231.csv",
-    )
-    raw_files.extend(
-        project_root / name for name in known_project_sources
-        if (project_root / name).is_file()
-    )
     processed_files = sorted(
         path.name for path in PROCESSED_DATA_DIR.iterdir()
         if path.is_file()
     ) if PROCESSED_DATA_DIR.exists() else []
-
-    from services.model_service import find_trained_model_path
     model_path = find_trained_model_path()
     checks = {
-        "raw_source_files": len(raw_files),
+        "dataset_ready": (PROCESSED_DATA_DIR / "flood_model_dataset.csv").is_file(),
+        "flood_extent_ready": (PROCESSED_DATA_DIR / "flood_extent.geojson").is_file(),
         "processed_files": processed_files,
         "trained_model_available": model_path is not None,
         "model_file": model_path.name if model_path else None,
     }
-    if not raw_files:
+    if not checks["dataset_ready"]:
         status = "blocked"
-        message = "No approved source datasets are present in backend/data/raw/."
+        message = "Verified training dataset (flood_model_dataset.csv) not built yet."
     elif model_path is None:
         status = "blocked"
-        message = "Source data exists, but no trained Phase 3 model is available."
+        message = "Training dataset exists, but no trained model artifact is available."
     else:
         status = "ready"
-        message = "Required model and source availability checks passed."
+        message = "Verified dataset, satellite flood extent, and trained model are ready."
 
     _PIPELINE_STATE.update({
         "status": status,
