@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
 import { AlertCircle } from "lucide-react";
-import { getFloodLocations } from "../services/api";
+import { getFloodObservations, getFloodPredictions } from "../services/api";
 
 const RISK_COLORS = {
   low: "#16a34a",
@@ -38,27 +38,68 @@ export default function FloodMap() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedCoordinates, setSelectedCoordinates] = useState(null);
+  const [showObservations, setShowObservations] = useState(true);
+  const [showPredictions, setShowPredictions] = useState(true);
 
   useEffect(() => {
-    getFloodLocations()
-      .then((res) => setGeo(res.data))
-      .catch((err) =>
-        setError(err.response?.data?.error || "Failed to load GeoJSON data.")
-      )
-      .finally(() => setLoading(false));
+    let active = true;
+    Promise.allSettled([getFloodObservations(), getFloodPredictions()])
+      .then((results) => {
+        if (!active) return;
+        const observations = results[0].status === "fulfilled"
+          ? results[0].value.data
+          : { available: false, features: [], message: "Failed to load observation GeoJSON." };
+        const predictions = results[1].status === "fulfilled"
+          ? results[1].value.data
+          : { available: false, features: [], message: "Failed to load prediction GeoJSON." };
+        if (!observations.available && !predictions.available) {
+          setError(
+            results.find((result) => result.status === "rejected")?.reason?.response?.data?.error ||
+              "Failed to load flood map data."
+          );
+        }
+        setGeo({ observations, predictions });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const allFeatures = useMemo(() => [
+    ...(geo?.observations?.features || []).map((feature) => ({
+      ...feature,
+      properties: { ...(feature.properties || {}), __layer: "observations" },
+    })),
+    ...(geo?.predictions?.features || []).map((feature) => ({
+      ...feature,
+      properties: { ...(feature.properties || {}), __layer: "model_predictions" },
+    })),
+  ], [geo]);
+
+  const visibleFeatures = useMemo(
+    () => allFeatures.filter((feature) =>
+      feature.properties.__layer === "observations"
+        ? showObservations
+        : showPredictions
+    ),
+    [allFeatures, showObservations, showPredictions]
+  );
+
   const filteredFeatures = useMemo(() => {
-    const features = geo?.features || [];
     const normalizedSearch = search.trim().toLowerCase();
-    return features.filter((feature) => {
+    return visibleFeatures.filter((feature) => {
       const props = feature.properties || {};
+      const dataType = props.__layer;
       const risk = String(props.risk_category || props.observed_flood_area_category || "")
         .toLowerCase()
         .trim()
         .replace(/_/g, " ");
       const filterRisk = riskFilter.replace(/_/g, " ");
-      const matchesRisk = riskFilter === "all" || risk === filterRisk;
+      const matchesRisk =
+        dataType !== "model_predictions" || riskFilter === "all" || risk === filterRisk;
       const searchable = [
         props.location_name,
         props.location_identifier,
@@ -72,11 +113,11 @@ export default function FloodMap() {
         !normalizedSearch || searchable.includes(normalizedSearch);
       return matchesRisk && matchesSearch;
     });
-  }, [geo, riskFilter, search]);
+  }, [visibleFeatures, riskFilter, search]);
 
   const searchCoordinates = useMemo(() => {
-    if (!geo || !search) return null;
-    const feature = geo.features.find((feat) => {
+    if (!search) return null;
+    const feature = visibleFeatures.find((feat) => {
       const props = feat.properties || {};
       const searchable = [
         props.location_name,
@@ -90,12 +131,12 @@ export default function FloodMap() {
       return searchable.includes(search.trim().toLowerCase());
     });
     return feature ? feature.geometry.coordinates : null;
-  }, [geo, search]);
+  }, [visibleFeatures, search]);
 
   const searchMatches = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return [];
-    return (geo?.features || []).filter((feature) => {
+    return visibleFeatures.filter((feature) => {
       const props = feature.properties || {};
       const searchable = [
         props.location_name,
@@ -106,23 +147,43 @@ export default function FloodMap() {
       ].filter(Boolean).join(" ").toLowerCase();
       return searchable.includes(term);
     }).slice(0, 8);
-  }, [geo, search]);
+  }, [visibleFeatures, search]);
+
+  const predictionsAvailable = geo?.predictions?.available === true;
+  const observationsAvailable = geo?.observations?.available === true;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-900">
-            {geo?.data_type === "model_predictions" ? "Model-Predicted Flood Risk Map" : "Observed Flood-Related Locations"}
+            Flood Observations &amp; Model Predictions Map
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {geo?.data_type === "model_predictions"
-              ? "Interactive view of predictions generated by the trained flood model."
-              : "Observed geographic records only; markers do not represent model-generated predictions or risk categories."}
+            Observations and validated model outputs are fetched and displayed as separate layers.
           </p>
         </div>
 
-        {geo?.data_type === "model_predictions" && <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            <input
+              type="checkbox"
+              checked={showObservations}
+              onChange={(event) => setShowObservations(event.target.checked)}
+            />
+            Observations ({geo?.observations?.count ?? 0})
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            <input
+              type="checkbox"
+              checked={showPredictions}
+              onChange={(event) => setShowPredictions(event.target.checked)}
+            />
+            Model predictions ({geo?.predictions?.count ?? 0})
+          </label>
+        </div>
+
+        {predictionsAvailable && <div className="flex items-center gap-2">
           <label
             className="text-xs font-medium text-slate-600"
             htmlFor="riskFilter"
@@ -172,9 +233,10 @@ export default function FloodMap() {
                 const props = match.properties || {};
                 const locationName = props.location_name || `Location #${idx + 1}`;
                 const districtName = props.district || "";
-                const stateName = props.state || "";
-                const riskCategory = geo?.data_type === "model_predictions" ? props.risk_category : "";
-                const floodProbability = geo?.data_type === "model_predictions" ? props.flood_probability : undefined;
+                const stateName = props.state || props.admin_region || "";
+                const isPrediction = props.__layer === "model_predictions";
+                const riskCategory = isPrediction ? props.risk_category : "";
+                const floodProbability = isPrediction ? props.flood_probability : undefined;
 
                 return (
                   <div
@@ -227,21 +289,25 @@ export default function FloodMap() {
         </div>
       )}
 
-      {!loading && !geo?.available && (
+      {!loading && !observationsAvailable && !predictionsAvailable && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
             <p className="font-semibold">No Current GeoJSON Data Available</p>
             <p className="mt-0.5 text-xs">
-              {geo?.message ||
-                "Run Phase 3 geospatial prediction generation to populate map markers."}
+              Observation and prediction datasets are both unavailable.
             </p>
           </div>
         </div>
       )}
-      {!loading && geo?.available && geo.data_type === "observed_locations" && (
+      {!loading && observationsAvailable && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800" role="status">
-          {geo.message} Observed flood-area categories are not shown as model risk.
+          {geo.observations.message} Observed flood-area categories are not shown as model risk.
+        </div>
+      )}
+      {!loading && !predictionsAvailable && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">
+          No current model predictions: {geo?.predictions?.message || "A validated trained model and prediction data are required."}
         </div>
       )}
 
@@ -261,7 +327,8 @@ export default function FloodMap() {
               if (!Array.isArray(coords) || coords.length < 2) return null;
               const [lon, lat] = coords;
               const props = feat.properties || {};
-              const color = getMarkerColor(props, geo?.data_type);
+              const isPrediction = props.__layer === "model_predictions";
+              const color = getMarkerColor(props, props.__layer);
               return (
                 <CircleMarker
                   key={idx}
@@ -272,26 +339,38 @@ export default function FloodMap() {
                   <Popup>
                     <div className="space-y-1 text-xs">
                       <p className="font-semibold text-slate-900">
-                        {props.location_name || `Location #${idx + 1}`}
+                        {props.location_name || props.district_name || props.district || `Location #${idx + 1}`}
+                      </p>
+                      <p>
+                        Data: {isPrediction ? "Model prediction" : "Observed record"}
                       </p>
                       <p>
                         Coords: {lat.toFixed(4)}, {lon.toFixed(4)}
                       </p>
-                      {geo?.data_type === "model_predictions" && props.flood_probability !== undefined && (
+                      {isPrediction && props.predicted_label && (
+                        <p>Classification: {props.predicted_label}</p>
+                      )}
+                      {isPrediction && props.flood_probability !== undefined && (
                         <p>
                           Probability: {(props.flood_probability * 100).toFixed(1)}%
                         </p>
                       )}
-                      {geo?.data_type === "model_predictions" && props.risk_category && (
+                      {isPrediction && props.risk_category && (
                         <p>Risk Category: {props.risk_category}</p>
                       )}
-                      {props.observed_flood_area_percent !== undefined && (
+                      {isPrediction && props.model_version && (
+                        <p>Model version: {props.model_version}</p>
+                      )}
+                      {isPrediction && props.input_data_timestamp && (
+                        <p>Input timestamp: {props.input_data_timestamp}</p>
+                      )}
+                      {!isPrediction && typeof props.observed_flood_area_percent === "number" && (
                         <p>Observed Flooded Area: {props.observed_flood_area_percent.toFixed(2)}%</p>
                       )}
                       {props.Population !== undefined && (
                         <p>Population: {props.Population.toLocaleString()}</p>
                       )}
-                      {props.data_type === "observed_district_flood_area" && (
+                      {!isPrediction && props.data_type === "observed_district_flood_area" && (
                         <p><strong>Data:</strong> Observed district flooded area</p>
                       )}
                     </div>
@@ -306,25 +385,16 @@ export default function FloodMap() {
         {/* Map Legend */}
         <div className="flex flex-wrap items-center gap-6 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
           <span className="font-semibold">Legend:</span>
-          {geo?.data_type !== "model_predictions" ? (
+          {observationsAvailable && (
             <span className="flex items-center gap-1.5">
               <span className="h-3 w-3 rounded-full bg-blue-600" /> Observed location
             </span>
-          ) : <>
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-emerald-600" /> Low Risk /
-            No Flood
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-amber-600" /> Moderate Risk
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-orange-500" /> High Risk
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-red-600" /> Very High Risk
-          </span>
-          </>}
+          )}
+          {predictionsAvailable && (
+            <span className="flex items-center gap-1.5">
+              Prediction markers are colored by model classification or calibrated risk.
+            </span>
+          )}
         </div>
       </div>
     </div>

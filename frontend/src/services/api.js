@@ -26,7 +26,13 @@ export const getFeatureImportance = () => api.get("/api/models/feature-importanc
 
 // Phase 4 endpoints
 export const getDashboard = () => api.get("/api/dashboard");
+export const getDashboardOverview = () => api.get("/api/dashboard/overview");
 export const getFloodLocations = () => api.get("/api/flood-locations");
+export const getFloodModelStatus = () => api.get("/api/flood/model-status");
+export const getFloodObservations = () => api.get("/api/flood/observations");
+export const getFloodPredictions = () => api.get("/api/flood/predictions");
+export const generateFloodPredictions = () =>
+  api.post("/api/flood/predictions/generate");
 export const predictFlood = (payload) => api.post("/api/predict", payload);
 export const getPredictionHistory = () => api.get("/api/prediction-history");
 export const getModelInfo = () => api.get("/api/model-info");

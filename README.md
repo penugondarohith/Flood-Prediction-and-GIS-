@@ -201,3 +201,11 @@ Weather forecasts are requested by the backend only. Successful responses are ca
 ## India-only Flood Prediction
 
 The Flood Prediction page uses the isolated `backend/flood_prediction/` service and `GET /api/india-prediction/status`. `POST /api/india-prediction/validate-location` checks points against a bundled WGS84 India boundary derived by dissolving the 733 existing Survey of India district polygons. Predictions remain disabled until an approved India-wide dataset with verified labels and matched environmental features, plus India-specific model artifacts, are installed in the module's own data/model directories. Existing Phase 3 artifacts are not used as a fallback.
+
+## Asia-scope model prediction data
+
+The Overview Dashboard and Flood Risk Map keep observed district flood-area records separate from model predictions. The existing 688-feature `backend/data/processed/flood_locations.geojson` is an observed-data layer and is never counted as model output. Additive APIs expose the overview (`GET /api/dashboard/overview`), model readiness (`GET /api/flood/model-status`), observations (`GET /api/flood/observations`), and current predictions (`GET /api/flood/predictions`); `POST /api/flood/predictions/generate` is gated on validated model and input data. The existing `/api/dashboard` and `/api/flood-locations` endpoints remain available.
+
+Current training and prediction generation are blocked: the local inventory has no valid coordinates or explicit binary target, environmental features are not matched to observations, and no trained model artifacts are installed. Asia-scope training additionally requires the approved boundary at `backend/flood_prediction/data/boundaries/asia_boundary.geojson`. Prediction generation requires feature-complete, timestamped points in `backend/flood_prediction/data/processed/prediction_inputs.geojson`; generated outputs stay in that module directory. Do not treat the district observations or unversioned SQLite history as current predictions.
+
+Run the backend from the `backend` directory with `python app.py`. The model status and missing requirements are available at `http://127.0.0.1:5000/api/flood/model-status`.

@@ -34,9 +34,13 @@ from database.db import (
     save_prediction,
 )
 from services.geo_service import (
+    generate_model_predictions,
     get_analytics_data,
     get_dashboard_stats,
+    get_prediction_model_status,
     load_flood_locations,
+    load_model_predictions,
+    load_observed_locations,
 )
 from flood_prediction.service import get_prediction_status, validate_india_location
 from services.model_service import (
@@ -245,9 +249,35 @@ def dashboard():
     return jsonify(get_dashboard_stats())
 
 
+@app.get("/api/dashboard/overview")
+def dashboard_overview():
+    return jsonify(get_dashboard_stats())
+
+
 @app.get("/api/flood-locations")
 def flood_locations():
     return jsonify(load_flood_locations())
+
+
+@app.get("/api/flood/model-status")
+def flood_model_status():
+    return jsonify(get_prediction_model_status())
+
+
+@app.get("/api/flood/observations")
+def flood_observations():
+    return jsonify(load_observed_locations())
+
+
+@app.get("/api/flood/predictions")
+def flood_predictions():
+    return jsonify(load_model_predictions())
+
+
+@app.post("/api/flood/predictions/generate")
+def generate_flood_predictions():
+    result, status_code = generate_model_predictions()
+    return jsonify(result), status_code
 
 
 @app.post("/api/predict")

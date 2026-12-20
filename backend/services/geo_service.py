@@ -5,97 +5,288 @@ from pathlib import Path
 from typing import Any
 
 from config import PROCESSED_DATA_DIR
-from database.db import get_prediction_history
+from flood_prediction.service import (
+    ASIA_BOUNDARY_PATH,
+    PREDICTION_INPUTS_PATH,
+    PREDICTIONS_OUTPUT_PATH,
+)
 from services.model_service import get_model_metadata, read_json_safe
 
+OBSERVATIONS_PATH = PROCESSED_DATA_DIR / "flood_locations.geojson"
+LEGACY_PREDICTIONS_PATH = PROCESSED_DATA_DIR / "flood_predictions.geojson"
 
-def _is_current_prediction_file(path: Path) -> bool:
-    metadata = get_model_metadata()
+
+def _asia_scope_validated(metadata: dict[str, Any]) -> bool:
+    scope = " ".join(
+        str(metadata.get("geographic_scope") or "")
+        .strip()
+        .lower()
+        .replace("_", " ")
+        .replace(",", " ")
+        .split()
+    )
+    return (
+        scope in {"asia", "asia including india"}
+        and metadata.get("geographic_scope_validated") is True
+    )
+
+
+def _model_version(metadata: dict[str, Any]) -> str | None:
+    version = metadata.get("model_version")
+    if version:
+        return str(version)
+    model_name = metadata.get("selected_model")
+    training_date = metadata.get("training_date_utc")
+    if model_name and training_date:
+        return f"{model_name}@{training_date}"
+    return str(model_name) if model_name else None
+
+
+def _is_current_prediction_file(path: Path, metadata: dict[str, Any] | None = None) -> bool:
+    metadata = metadata or get_model_metadata()
+    if metadata.get("training_status") != "trained" or not _asia_scope_validated(metadata):
+        return False
     training_date = metadata.get("training_date_utc")
     if not training_date:
         return False
+    expected_model_version = _model_version(metadata)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return False
-    features = data.get("features") if isinstance(data, dict) else None
-    if not isinstance(features, list) or not features:
+    if not isinstance(data, dict):
+        return False
+    features = data.get("features")
+    if data.get("type") != "FeatureCollection" or not isinstance(features, list) or not features:
         return False
     for feature in features:
         properties = feature.get("properties") if isinstance(feature, dict) else None
+        geometry = feature.get("geometry") if isinstance(feature, dict) else None
         if not isinstance(properties, dict):
             return False
+        coordinates = geometry.get("coordinates") if isinstance(geometry, dict) else None
         if (
             properties.get("data_type") != "model_predictions"
+            or properties.get("prediction_type") != "flood_classification"
             or properties.get("model_training_date_utc") != training_date
+            or properties.get("model_version") != expected_model_version
+            or not properties.get("country")
+            or not properties.get("input_data_timestamp")
+            or not (properties.get("state") or properties.get("admin_region"))
+            or not isinstance(geometry, dict)
+            or geometry.get("type") != "Point"
+            or not isinstance(coordinates, list)
+            or len(coordinates) != 2
+            or not all(isinstance(value, (int, float)) for value in coordinates)
+            or not -180 <= coordinates[0] <= 180
+            or not -90 <= coordinates[1] <= 90
+            or properties.get("predicted_class") not in (0, 1)
         ):
             return False
     return True
 
 
+def _unavailable_geojson(data_type: str, message: str) -> dict[str, Any]:
+    return {
+        "available": False,
+        "data_type": data_type,
+        "type": "FeatureCollection",
+        "features": [],
+        "count": 0,
+        "message": message,
+    }
+
+
+def load_observed_locations() -> dict[str, Any]:
+    if not OBSERVATIONS_PATH.is_file():
+        return _unavailable_geojson(
+            "unavailable",
+            "No observed-location GeoJSON is available.",
+        )
+    try:
+        data = json.loads(OBSERVATIONS_PATH.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Observation data must be a GeoJSON FeatureCollection.")
+        features = data.get("features")
+        if data.get("type") != "FeatureCollection" or not isinstance(features, list):
+            raise ValueError("Observation data must be a GeoJSON FeatureCollection.")
+        sanitized = []
+        for feature in features:
+            if (
+                not isinstance(feature, dict)
+                or not isinstance(feature.get("geometry"), dict)
+                or not isinstance(feature.get("properties") or {}, dict)
+            ):
+                raise ValueError("Observation features must contain geometry and object properties.")
+            clean_feature = dict(feature)
+            properties = dict(feature.get("properties") or {})
+            for key in (
+                "risk_category",
+                "observed_flood_area_category",
+                "flood_probability",
+                "predicted_class",
+                "predicted_label",
+                "model_used",
+                "model_training_date_utc",
+            ):
+                properties.pop(key, None)
+            clean_feature["properties"] = properties
+            sanitized.append(clean_feature)
+        return {
+            "available": True,
+            "data_type": "observed_locations",
+            "source_file": OBSERVATIONS_PATH.name,
+            "type": "FeatureCollection",
+            "features": sanitized,
+            "count": len(sanitized),
+            "message": "Observed district flood-area records; these are not model predictions.",
+        }
+    except (json.JSONDecodeError, OSError, ValueError) as exc:
+        return _unavailable_geojson("unavailable", f"Failed to read observed GeoJSON: {exc}")
+
+
+def load_model_predictions() -> dict[str, Any]:
+    metadata = get_model_metadata()
+    if metadata.get("training_status") != "trained":
+        return _unavailable_geojson(
+            "model_predictions",
+            metadata.get("reason") or "No validated trained flood model is available.",
+        )
+    if not _asia_scope_validated(metadata):
+        return _unavailable_geojson(
+            "model_predictions",
+            "The trained model is not validated for the Asia study region.",
+        )
+
+    for path in (PREDICTIONS_OUTPUT_PATH, LEGACY_PREDICTIONS_PATH):
+        if path.is_file() and _is_current_prediction_file(path, metadata):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                features = data["features"]
+            except (json.JSONDecodeError, OSError, KeyError) as exc:
+                return _unavailable_geojson(
+                    "model_predictions",
+                    f"Failed to read model-prediction GeoJSON: {exc}",
+                )
+            return {
+                "available": True,
+                "data_type": "model_predictions",
+                "source_file": path.name,
+                "type": "FeatureCollection",
+                "features": features,
+                "count": len(features),
+                "message": "Current predictions from the validated Asia-scope model.",
+            }
+    return _unavailable_geojson(
+        "model_predictions",
+        "No current prediction GeoJSON matches the validated model version.",
+    )
+
+
+def get_prediction_model_status() -> dict[str, Any]:
+    metadata = get_model_metadata()
+    predictions = load_model_predictions()
+    training_status = metadata.get("training_status", "not_run")
+    geographic_scope_validated = _asia_scope_validated(metadata)
+    missing_requirements = list(metadata.get("missing_requirements") or [])
+    if training_status != "trained" and not metadata.get("reason"):
+        missing_requirements.append("A trained model and preprocessing pipeline are required.")
+    if training_status == "trained" and not geographic_scope_validated:
+        missing_requirements.append(
+            "Model metadata must confirm validated training samples within the Asia study region."
+        )
+    if not predictions["available"]:
+        if not ASIA_BOUNDARY_PATH.is_file():
+            missing_requirements.append("The Flood Prediction module has no Asia study-area boundary.")
+        if not PREDICTION_INPUTS_PATH.is_file():
+            missing_requirements.append(
+                "A feature-complete, location- and timestamp-matched prediction input GeoJSON is unavailable."
+            )
+        missing_requirements.append("No current model-prediction GeoJSON is available.")
+
+    if predictions["available"]:
+        status = "ready"
+    elif training_status != "trained":
+        status = "blocked"
+    elif not geographic_scope_validated:
+        status = "geography_unverified"
+    elif not ASIA_BOUNDARY_PATH.is_file() or not PREDICTION_INPUTS_PATH.is_file():
+        status = "prediction_inputs_unavailable"
+    else:
+        status = "predictions_not_generated"
+
+    return {
+        "status": status,
+        "training_status": training_status,
+        "requested_geographic_scope": "Asia, including India",
+        "model_geographic_scope": metadata.get("geographic_scope"),
+        "geographic_scope_validated": geographic_scope_validated,
+        "model_version": _model_version(metadata),
+        "model_training_date_utc": metadata.get("training_date_utc"),
+        "prediction_data_available": predictions["available"],
+        "prediction_count": predictions.get("count", 0),
+        "prediction_inputs_available": PREDICTION_INPUTS_PATH.is_file(),
+        "can_generate_predictions": (
+            training_status == "trained"
+            and geographic_scope_validated
+            and ASIA_BOUNDARY_PATH.is_file()
+            and PREDICTION_INPUTS_PATH.is_file()
+            and not predictions["available"]
+        ),
+        "reason": metadata.get("reason") or predictions.get("message"),
+        "missing_requirements": list(dict.fromkeys(missing_requirements)),
+    }
+
+
+def generate_model_predictions() -> tuple[dict[str, Any], int]:
+    status = get_prediction_model_status()
+    if status["prediction_data_available"]:
+        return {
+            "status": "already_current",
+            "message": "Current predictions already exist for the active model.",
+            "prediction_count": status["prediction_count"],
+            "model_version": status["model_version"],
+        }, 200
+    if status["training_status"] != "trained":
+        return {
+            "status": "blocked",
+            "reason": status["reason"],
+            "missing_requirements": status["missing_requirements"],
+        }, 503
+    if not status["can_generate_predictions"]:
+        return {
+            "status": "blocked",
+            "reason": "Validated Asia-scope model, boundary, and feature-complete prediction inputs are required.",
+            "missing_requirements": status["missing_requirements"],
+        }, 409
+
+    try:
+        from src.generate_geospatial_predictions import generate_geospatial_predictions
+
+        result = generate_geospatial_predictions()
+    except (FileNotFoundError, OSError, RuntimeError, ValueError) as error:
+        return {
+            "status": "blocked",
+            "reason": str(error),
+            "missing_requirements": [str(error)],
+        }, 409
+    return result, 200
+
+
 def find_geojson_path() -> Path | None:
-    model_ready = get_model_metadata().get("training_status") == "trained"
-    prediction_path = PROCESSED_DATA_DIR / "flood_predictions.geojson"
-    location_path = PROCESSED_DATA_DIR / "flood_locations.geojson"
-    if model_ready and prediction_path.is_file() and _is_current_prediction_file(prediction_path):
-        return prediction_path
-    return location_path if location_path.is_file() else None
+    metadata = get_model_metadata()
+    if metadata.get("training_status") == "trained" and _asia_scope_validated(metadata):
+        for path in (PREDICTIONS_OUTPUT_PATH, LEGACY_PREDICTIONS_PATH):
+            if path.is_file() and _is_current_prediction_file(path, metadata):
+                return path
+    return OBSERVATIONS_PATH if OBSERVATIONS_PATH.is_file() else None
 
 
 def load_flood_locations() -> dict[str, Any]:
-    path = find_geojson_path()
-    if path is None:
-        return {
-            "available": False,
-            "data_type": "unavailable",
-            "type": "FeatureCollection",
-            "features": [],
-            "message": "No observed-location or current model-prediction GeoJSON is available.",
-        }
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        features = data.get("features", [])
-        if not isinstance(features, list):
-            raise ValueError("GeoJSON 'features' must be a list.")
-        if any(
-            not isinstance(feature, dict)
-            or not isinstance(feature.get("properties") or {}, dict)
-            for feature in features
-        ):
-            raise ValueError("GeoJSON features must contain object properties.")
-        data_type = "model_predictions" if path.name == "flood_predictions.geojson" else "observed_locations"
-        if data_type == "observed_locations":
-            sanitized = []
-            for feature in features:
-                clean_feature = dict(feature)
-                properties = dict(feature.get("properties") or {})
-                properties.pop("risk_category", None)
-                properties.pop("observed_flood_area_category", None)
-                properties.pop("flood_probability", None)
-                clean_feature["properties"] = properties
-                sanitized.append(clean_feature)
-            features = sanitized
-        return {
-            "available": True,
-            "data_type": data_type,
-            "source_file": path.name,
-            "type": data.get("type", "FeatureCollection"),
-            "features": features,
-            "count": len(features),
-            "message": (
-                "Predicted locations produced by the trained model."
-                if data_type == "model_predictions"
-                else "Observed geographic records; these are not model predictions."
-            ),
-        }
-    except (json.JSONDecodeError, OSError, ValueError) as exc:
-        return {
-            "available": False,
-            "data_type": "unavailable",
-            "type": "FeatureCollection",
-            "features": [],
-            "message": f"Failed to read GeoJSON file: {exc}",
-        }
+    predictions = load_model_predictions()
+    if predictions["available"]:
+        return predictions
+    return load_observed_locations()
 
 
 def _safe_avg(values: list[float]) -> float | None:
@@ -103,11 +294,11 @@ def _safe_avg(values: list[float]) -> float | None:
 
 
 def get_dashboard_stats() -> dict[str, Any]:
-    geo = load_flood_locations()
-    features = geo.get("features", [])
-    model_predictions_available = geo.get("data_type") == "model_predictions"
-    predictions = features if model_predictions_available else []
-    history = get_prediction_history(limit=1) if get_model_metadata().get("training_status") == "trained" else []
+    observations = load_observed_locations()
+    prediction_geo = load_model_predictions()
+    model_status = get_prediction_model_status()
+    predictions = prediction_geo.get("features", [])
+    model_predictions_available = prediction_geo.get("available", False)
 
     low_risk = 0
     moderate_risk = 0
@@ -139,25 +330,34 @@ def get_dashboard_stats() -> dict[str, Any]:
             if isinstance(val, (int, float)):
                 bucket.append(float(val))
 
-    latest = history[0] if history else None
-
     return {
-        "geojson_available": geo.get("available", False),
-        "geojson_data_type": geo.get("data_type", "unavailable"),
+        "geojson_available": observations.get("available", False) or model_predictions_available,
+        "geojson_data_type": (
+            "model_predictions" if model_predictions_available
+            else observations.get("data_type", "unavailable")
+        ),
         "model_predictions_available": model_predictions_available,
+        "observation_data_available": observations.get("available", False),
         "risk_classification_available": any(
             (feature.get("properties") or {}).get("risk_category") for feature in predictions
         ),
         "total_monitored_locations": len(predictions),
-        "observed_location_count": len(features) if geo.get("data_type") == "observed_locations" else 0,
+        "prediction_count": len(predictions),
+        "observed_location_count": observations.get("count", 0),
+        "predicted_flood_count": flood_risk_count,
+        "predicted_no_flood_count": sum(
+            (feature.get("properties") or {}).get("predicted_class") == 0
+            for feature in predictions
+        ),
         "flood_risk_locations": flood_risk_count,
         "low_risk_locations": low_risk,
         "moderate_risk_locations": moderate_risk,
         "high_risk_locations": high_risk,
-        "latest_prediction": latest,
+        "latest_prediction": None,
         "average_rainfall_mm": _safe_avg(rainfalls),
         "average_elevation_m": _safe_avg(elevations),
         "average_river_distance_m": _safe_avg(river_distances),
+        "prediction_status": model_status,
     }
 
 

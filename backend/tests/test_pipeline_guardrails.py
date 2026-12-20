@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pandas as pd
 
 from services import model_service
+from flood_prediction import geography
 from src.data_loader import discover_raw_files
 from src.model_training import TrainingBlockedError, validate_training_data
 from src.preprocessing import prepare_numeric_features, prepare_target
@@ -56,6 +57,24 @@ class PipelineGuardrailTests(unittest.TestCase):
 
         with self.assertRaisesRegex(TrainingBlockedError, "Target column 'flood' is missing"):
             validate_training_data(frame)
+
+    def test_training_validation_requires_an_asia_boundary(self):
+        frame = pd.DataFrame({
+            "rainfall": [10] * 10,
+            "elevation": [20] * 10,
+            "slope": [1] * 10,
+            "river_distance": [300] * 10,
+            "land_cover": [40] * 10,
+            "latitude": [26.1] * 10,
+            "longitude": [91.7] * 10,
+            "flood": [0, 1] * 5,
+        })
+        with (
+            patch.object(geography, "ASIA_BOUNDARY_PATH", Path("missing-asia-boundary.geojson")),
+            patch.object(geography, "_ASIA_GEOMETRY", None),
+        ):
+            with self.assertRaisesRegex(TrainingBlockedError, "Asia geographic validation failed"):
+                validate_training_data(frame)
 
     def test_prediction_input_rejects_non_worldcover_codes(self):
         payload = {

@@ -6,10 +6,12 @@ import {
   Droplets,
   MapPin,
   Mountain,
-  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { getDashboard } from "../services/api";
+import {
+  generateFloodPredictions,
+  getDashboardOverview,
+} from "../services/api";
 
 function StatCard({ title, value, subtitle, icon: Icon, accent = "blue" }) {
   const colors = {
@@ -42,11 +44,13 @@ export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [generationLoading, setGenerationLoading] = useState(false);
+  const [generationMessage, setGenerationMessage] = useState("");
 
   const loadDashboard = () => {
     setLoading(true);
     setError("");
-    getDashboard()
+    getDashboardOverview()
       .then((res) => setData(res.data))
       .catch((err) => {
         const message = err.response?.data?.error;
@@ -58,6 +62,24 @@ export default function Dashboard() {
   useEffect(() => {
     loadDashboard();
   }, []);
+
+  const generatePredictions = async () => {
+    setGenerationLoading(true);
+    setGenerationMessage("");
+    try {
+      const response = await generateFloodPredictions();
+      setGenerationMessage(response.data.message || "Predictions generated.");
+      loadDashboard();
+    } catch (err) {
+      setGenerationMessage(
+        err.response?.data?.reason ||
+          err.response?.data?.error ||
+          "Prediction generation is currently unavailable."
+      );
+    } finally {
+      setGenerationLoading(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -85,6 +107,15 @@ export default function Dashboard() {
   const fmt = (val, unit = "") =>
     val !== null && val !== undefined ? `${val}${unit}` : "N/A";
   const predictionsAvailable = data?.model_predictions_available === true;
+  const modelStatus = data?.prediction_status;
+  const predictionCount = data?.prediction_count ?? 0;
+  const statusLabel = {
+    ready: "Ready",
+    blocked: "Blocked",
+    geography_unverified: "Geography not verified",
+    prediction_inputs_unavailable: "Prediction inputs unavailable",
+    predictions_not_generated: "Predictions not generated",
+  }[modelStatus?.status] || "Unavailable";
 
   return (
     <div className="space-y-6">
@@ -104,42 +135,51 @@ export default function Dashboard() {
             <p className="font-semibold">No Current Model Prediction Data</p>
             <p className="mt-0.5 text-xs">
               {data?.geojson_data_type === "observed_locations"
-                ? `The map contains ${data.observed_location_count} observed geographic records, not model predictions.`
+                ? `The map contains ${data.observed_location_count} observed records, not model predictions.`
                 : "No model-generated GeoJSON is available. Model-risk statistics are therefore not reported."}
             </p>
+            {modelStatus?.reason && (
+              <p className="mt-1 text-xs">{modelStatus.reason}</p>
+            )}
+            {!!modelStatus?.missing_requirements?.length && (
+              <ul className="mt-2 list-inside list-disc space-y-0.5 text-xs">
+                {modelStatus.missing_requirements.map((requirement) => (
+                  <li key={requirement}>{requirement}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title={predictionsAvailable ? "Model-Predicted Locations" : "Observed Map Locations"}
-          value={predictionsAvailable ? data?.total_monitored_locations ?? 0 : data?.observed_location_count ?? 0}
+          title="Observed Map Records"
+          value={data?.observed_location_count ?? 0}
+          subtitle="Observed data, not predictions"
           icon={MapPin}
           accent="blue"
         />
         <StatCard
-          title="Flood-Risk Locations"
-          value={predictionsAvailable ? data?.flood_risk_locations ?? 0 : "—"}
-          subtitle={predictionsAvailable ? "" : "No model predictions"}
+          title="Current Model Predictions"
+          value={predictionCount}
+          subtitle={predictionsAvailable ? "Validated prediction GeoJSON" : "No current predictions"}
+          icon={Droplets}
+          accent={predictionsAvailable ? "red" : "amber"}
+        />
+        <StatCard
+          title="Predicted Flood"
+          value={predictionsAvailable ? data?.predicted_flood_count ?? 0 : "—"}
+          subtitle={predictionsAvailable ? "Model class 1" : "Unavailable"}
           icon={Droplets}
           accent="red"
         />
         <StatCard
-          title="Low-Risk Locations"
-          value={data?.risk_classification_available ? data?.low_risk_locations ?? 0 : "—"}
-          subtitle={data?.risk_classification_available ? "" : "Risk categories not calibrated"}
+          title="Predicted No Flood"
+          value={predictionsAvailable ? data?.predicted_no_flood_count ?? 0 : "—"}
+          subtitle={predictionsAvailable ? "Model class 0" : "Unavailable"}
           icon={ShieldCheck}
           accent="green"
-        />
-        <StatCard
-          title="Moderate / High Risk"
-          value={data?.risk_classification_available
-            ? `${data?.moderate_risk_locations ?? 0} / ${data?.high_risk_locations ?? 0}`
-            : "—"}
-          subtitle={data?.risk_classification_available ? "Moderate / High" : "Risk categories not calibrated"}
-          icon={ShieldAlert}
-          accent="amber"
         />
       </div>
 
@@ -166,42 +206,61 @@ export default function Dashboard() {
 
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h3 className="text-base font-semibold text-slate-900">
-          Latest Prediction Status
+          Flood Prediction Model Status
         </h3>
-        {data?.latest_prediction ? (
-          <div className="mt-3 grid gap-3 text-sm sm:grid-cols-4">
-            <div>
-              <span className="text-xs text-slate-500">Prediction</span>
-              <p className="font-semibold text-slate-900">
-                {data.latest_prediction.predicted_label}
-              </p>
-            </div>
-            <div>
-              <span className="text-xs text-slate-500">Probability</span>
-              <p className="font-semibold text-slate-900">
-                {data.latest_prediction.flood_probability !== null
-                  ? `${(data.latest_prediction.flood_probability * 100).toFixed(1)}%`
-                  : "N/A"}
-              </p>
-            </div>
-            <div>
-              <span className="text-xs text-slate-500">Rainfall</span>
-              <p className="font-semibold text-slate-900">
-                {data.latest_prediction.rainfall} mm/day
-              </p>
-            </div>
-            <div>
-              <span className="text-xs text-slate-500">Timestamp</span>
-              <p className="font-semibold text-slate-900">
-                {new Date(data.latest_prediction.created_at).toLocaleString()}
-              </p>
-            </div>
-          </div>
-        ) : (
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          <span className={`rounded-full px-3 py-1 font-semibold ${
+            predictionsAvailable
+              ? "bg-emerald-100 text-emerald-800"
+              : "bg-amber-100 text-amber-800"
+          }`}>
+            {statusLabel}
+          </span>
+          <span className="text-slate-600">
+            Scope: {modelStatus?.requested_geographic_scope || "Asia, including India"}
+          </span>
+          {modelStatus?.model_version && (
+            <span className="text-slate-600">
+              Model: {modelStatus.model_version}
+            </span>
+          )}
+          {modelStatus?.model_training_date_utc && (
+            <span className="text-slate-600">
+              Trained: {new Date(modelStatus.model_training_date_utc).toLocaleString()}
+            </span>
+          )}
+          {modelStatus?.can_generate_predictions && !predictionsAvailable && (
+            <button
+              type="button"
+              onClick={generatePredictions}
+              disabled={generationLoading}
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {generationLoading ? "Generating..." : "Generate Predictions"}
+            </button>
+          )}
+        </div>
+        {generationMessage && (
+          <p className="mt-3 text-sm text-slate-600" role="status">
+            {generationMessage}
+          </p>
+        )}
+        {data?.risk_classification_available && (
+          <p className="mt-3 text-xs text-slate-500">
+            Calibrated risk categories: {data.low_risk_locations} low, {data.moderate_risk_locations} moderate, {data.high_risk_locations} high.
+          </p>
+        )}
+        {!predictionsAvailable && !modelStatus?.missing_requirements?.length && (
           <p className="mt-2 text-sm text-slate-500">
-            {predictionsAvailable
-              ? "No prediction has been recorded by the current trained model yet."
-              : "Prediction history is unavailable while a validated trained model is not active."}
+            No current model-prediction GeoJSON is available.
+          </p>
+        )}
+        {modelStatus?.reason && (
+          <p className="mt-3 text-xs text-slate-500">{modelStatus.reason}</p>
+        )}
+        {!modelStatus?.reason && !predictionsAvailable && (
+          <p className="mt-2 text-sm text-slate-500">
+            Prediction history is not treated as a current model output without verified model provenance.
           </p>
         )}
       </div>

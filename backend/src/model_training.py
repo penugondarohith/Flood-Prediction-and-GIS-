@@ -35,6 +35,8 @@ from sklearn.metrics import (
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from flood_prediction.geography import validate_asia_coordinates
+
 
 FEATURE_ORDER = ["rainfall", "elevation", "slope", "river_distance", "land_cover"]
 TARGET_COLUMN = "flood"
@@ -107,6 +109,16 @@ def validate_training_data(frame: pd.DataFrame) -> TrainingData:
             "Land-cover values must be valid ESA WorldCover 2021 class codes; "
             f"unsupported values: {invalid_land_cover}"
         )
+    training_coordinates = frame.loc[clean.index, ["latitude", "longitude"]].apply(
+        pd.to_numeric,
+        errors="coerce",
+    )
+    try:
+        validate_asia_coordinates(
+            zip(training_coordinates["latitude"], training_coordinates["longitude"])
+        )
+    except (OSError, ValueError) as error:
+        raise TrainingBlockedError(f"Asia geographic validation failed: {error}") from error
     group_column = next(
         (column for column in ("event_id", "event", "district", "district_name", "admin2") if column in frame.columns),
         None,
@@ -280,6 +292,8 @@ def train_and_save(dataset_path: Path, models_dir: Path, reports_dir: Path) -> d
         ),
         "validation_strategy": split_strategy,
         "dataset_source": dataset_source,
+        "geographic_scope": "Asia, including India",
+        "geographic_scope_validated": True,
         "metrics": evaluations,
         "best_model_file": best_filename,
         "preprocessing_pipeline_file": "preprocessing_pipeline.pkl",

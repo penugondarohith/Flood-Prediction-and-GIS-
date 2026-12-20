@@ -13,10 +13,13 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from config import BACKEND_DIR
+from flood_prediction.geography import ASIA_BOUNDARY_PATH
 
 MODULE_DIR = BACKEND_DIR / "flood_prediction"
 MODEL_DATA_DIR = MODULE_DIR / "data" / "processed"
 MODEL_DIR = MODULE_DIR / "models"
+PREDICTION_INPUTS_PATH = MODEL_DATA_DIR / "prediction_inputs.geojson"
+PREDICTIONS_OUTPUT_PATH = MODEL_DATA_DIR / "flood_predictions.geojson"
 INDIA_BOUNDARY_PATH = MODULE_DIR / "data" / "boundaries" / "india_boundary.geojson"
 
 _INDIA_GEOMETRY: BaseGeometry | None = None
