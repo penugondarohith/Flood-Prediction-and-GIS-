@@ -38,6 +38,7 @@ from services.geo_service import (
     get_dashboard_stats,
     load_flood_locations,
 )
+from flood_prediction.service import get_prediction_status, validate_india_location
 from services.model_service import (
     get_model_metadata,
     initialize_model_service,
@@ -67,6 +68,7 @@ from services.phase8_service import (
     get_situation_summary,
     plan_evacuation_route,
 )
+from services.weather_service import start_weather_scheduler
 
 PROJECT_NAME = "Flood Prediction and GIS Using Machine Learning"
 app = Flask(__name__)
@@ -86,6 +88,7 @@ CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=False)
 ensure_project_directories()
 init_db()
 initialize_model_service()
+start_weather_scheduler()
 
 
 def dataset_info(file_path: Path) -> dict[str, Any]:
@@ -315,6 +318,22 @@ def model_info():
 @app.get("/api/analytics")
 def analytics():
     return jsonify(get_analytics_data())
+
+
+# --- India-only Flood Prediction ---
+
+@app.get("/api/india-prediction/status")
+def india_prediction_status():
+    return jsonify(get_prediction_status())
+
+
+@app.post("/api/india-prediction/validate-location")
+def india_prediction_validate_location():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"valid": False, "error": "Request body must be valid JSON."}), 400
+    data, status = validate_india_location(payload)
+    return jsonify(data), status
 
 
 # --- Phase 6 Endpoints ---

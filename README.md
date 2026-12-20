@@ -170,6 +170,8 @@ Model loading checks can be run with:
 - `GET /api/historical-floods` — Verified historical flood inventory analysis (`India_Flood_Inventory_v3.csv`).
 - `GET /api/reports/csv` — Downloadable CSV report of prediction history.
 
+Weather forecasts are requested by the backend only. Successful responses are cached in SQLite for 15 minutes by rounded coordinates and shared by weather, environmental-data, and disaster-response endpoints. Forecast requests are serialized and spaced, retry HTTP 429 responses up to three times (honoring `Retry-After`), and return the last successful cached observation when refresh fails. A backend scheduler refreshes up to 20 recently used coordinates every 15 minutes; the SQLite slot guard prevents duplicate scheduled runs across workers. Set `WEATHER_SCHEDULER_ENABLED=false` to disable it. The Monitoring page fetches weather on entry or when **Refresh Weather** is selected; it does not poll on dashboard renders.
+
 
 ---
 
@@ -195,3 +197,7 @@ Model loading checks can be run with:
 - `GET /api/emergency/shelters` & `POST /api/emergency/shelters` — SQLite-backed emergency shelter management.
 - `GET /api/emergency/resources` & `POST /api/emergency/resources` — SQLite-backed relief resource tracking.
 - `POST /api/routes/plan` — Evacuation route planning via OSRM (OpenStreetMap) with spatial safety disclaimers.
+
+## India-only Flood Prediction
+
+The Flood Prediction page uses the isolated `backend/flood_prediction/` service and `GET /api/india-prediction/status`. `POST /api/india-prediction/validate-location` checks points against the existing India district boundaries. Predictions remain disabled until an approved India-wide dataset with verified labels and matched environmental features, plus India-specific model artifacts, are installed in the module's own data/model directories. Existing Phase 3 artifacts are not used as a fallback.

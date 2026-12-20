@@ -18,6 +18,9 @@ export const getDataSummary = () => api.get("/api/data/summary");
 export const getDataStatus = () => api.get("/api/data/status");
 export const getEda = () => api.get("/api/data/eda");
 export const getModelStatus = () => api.get("/api/models/status");
+export const getIndiaPredictionStatus = () => api.get("/api/india-prediction/status");
+export const validateIndiaPredictionLocation = (latitude, longitude) =>
+  api.post("/api/india-prediction/validate-location", { latitude, longitude });
 export const getModelMetrics = () => api.get("/api/models/metrics");
 export const getFeatureImportance = () => api.get("/api/models/feature-importance");
 

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Droplets, Loader2 } from "lucide-react";
-import { getModelStatus, predictFlood } from "../services/api";
+import {
+  getIndiaPredictionStatus,
+  predictFlood,
+  validateIndiaPredictionLocation,
+} from "../services/api";
 
 const INITIAL_FORM = {
   rainfall: "",
@@ -31,37 +35,50 @@ export default function PredictFlood() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
-  const [modelStatus, setModelStatus] = useState(null);
+  const [predictionStatus, setPredictionStatus] = useState(null);
   const [statusError, setStatusError] = useState("");
   const [checkingStatus, setCheckingStatus] = useState(true);
+  const [location, setLocation] = useState({ latitude: "", longitude: "" });
+  const [locationResult, setLocationResult] = useState(null);
+  const [checkingLocation, setCheckingLocation] = useState(false);
 
   useEffect(() => {
-    getModelStatus()
-      .then((response) => setModelStatus(response.data))
+    getIndiaPredictionStatus()
+      .then((response) => setPredictionStatus(response.data))
       .catch((err) => setStatusError(
-        err.response?.data?.error || err.message || "Could not check trained model status."
+        err.response?.data?.error || err.message || "Could not check India prediction readiness."
       ))
       .finally(() => setCheckingStatus(false));
   }, []);
 
-  const modelReady = modelStatus?.models_trained === true;
-  const missingRequirements = modelStatus?.missing_requirements?.length
-    ? modelStatus.missing_requirements
-    : [
-        "Verified binary flood labels with real flood (1) and confirmed non-flood (0) observations.",
-        "Matched rainfall, elevation, slope, river-distance, and land-cover features.",
-        "Valid latitude and longitude coordinates for training records.",
-      ];
-  const statusHeading = {
-    dataset_unavailable: "Training dataset unavailable",
-    blocked: "Model training is blocked",
-    not_run: "Model training has not run",
-    training: "Model training is in progress",
-    failed: "Model training failed",
-  }[modelStatus?.training_status] || "Flood prediction is not available yet";
+  const modelReady = predictionStatus?.available === true;
+  const missingRequirements = predictionStatus?.missing_requirements || [];
+  const statusHeading = predictionStatus?.training_status === "trained"
+    ? "India-wide model ready"
+    : "India-wide model is not available";
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const handleLocationCheck = async (e) => {
+    e.preventDefault();
+    setLocationResult(null);
+    setCheckingLocation(true);
+    try {
+      const response = await validateIndiaPredictionLocation(
+        Number(location.latitude),
+        Number(location.longitude)
+      );
+      setLocationResult(response.data);
+    } catch (err) {
+      setLocationResult({
+        valid: false,
+        error: err.response?.data?.error || "India boundary validation is unavailable.",
+      });
+    } finally {
+      setCheckingLocation(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -112,7 +129,7 @@ export default function PredictFlood() {
       <div>
         <h2 className="text-2xl font-bold text-slate-900">Flood Prediction</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Submit environmental measurements to a verified trained Phase 3 model.
+          Submit environmental measurements to a trained Phase 3 model. Outputs are model estimates, not verified flood observations.
         </p>
       </div>
 
@@ -133,19 +150,63 @@ export default function PredictFlood() {
       {!checkingStatus && !statusError && !modelReady && (
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="status">
           <h3 className="font-semibold">{statusHeading}</h3>
-          <p className="mt-1">
-            {modelStatus?.reason || "Phase 3 has not produced a trained model."}
-          </p>
+          <p className="mt-1">{predictionStatus?.reason}</p>
+          {predictionStatus?.boundary_available === false && (
+            <p className="mt-2">India district boundary data is not available; location checks are disabled.</p>
+          )}
           <h4 className="mt-4 font-semibold">Required before predictions can run</h4>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {missingRequirements.map((requirement) => <li key={requirement}>{requirement}</li>)}
           </ul>
-          <p className="mt-4 text-xs">
-            Once a validated dataset is available, run <code>python -m src.run_preprocessing</code> and then{" "}
-            <code>python -m src.train_models</code> from the backend directory.
-          </p>
         </section>
       )}
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+        <div>
+          <h3 className="font-semibold text-slate-900">India Location Check</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Checks coordinates against the mapped Indian district boundaries. This does not produce a flood-risk prediction.
+          </p>
+        </div>
+        <form onSubmit={handleLocationCheck} className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-slate-700">
+            Latitude
+            <input
+              type="number"
+              step="any"
+              required
+              value={location.latitude}
+              onChange={(e) => setLocation((previous) => ({ ...previous, latitude: e.target.value }))}
+              className="mt-1 block w-36 rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"
+            />
+          </label>
+          <label className="text-xs font-semibold text-slate-700">
+            Longitude
+            <input
+              type="number"
+              step="any"
+              required
+              value={location.longitude}
+              onChange={(e) => setLocation((previous) => ({ ...previous, longitude: e.target.value }))}
+              className="mt-1 block w-36 rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={checkingLocation || predictionStatus?.boundary_available === false}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            {checkingLocation ? "Checking..." : "Check India Location"}
+          </button>
+        </form>
+        {locationResult && (
+          <p className={`text-sm ${locationResult.valid ? "text-emerald-700" : "text-amber-800"}`} role="status">
+            {locationResult.valid
+              ? "Location is within the mapped India district boundaries."
+              : locationResult.error || "Location is outside the mapped India district boundaries."}
+          </p>
+        )}
+      </section>
 
       {modelReady && <form
         onSubmit={handleSubmit}
@@ -156,6 +217,9 @@ export default function PredictFlood() {
             <label className="block text-xs font-semibold text-slate-700">
               Rainfall (mm/day) *
             </label>
+            <p className="mt-1 text-xs text-slate-500">
+              Required user-supplied input; unavailable weather is never replaced with zero.
+            </p>
             <input
               type="number"
               step="any"
@@ -347,7 +411,7 @@ export default function PredictFlood() {
           </div>
 
           <p className="text-xs text-slate-500">
-            Note: Predicted probability reflects raw model output and is not a calibrated risk score unless validated thresholds are configured.
+            Model estimate based on the submitted inputs, not a verified flood observation or official warning. Probability is not a calibrated risk score unless validated thresholds are configured.
           </p>
         </div>
       )}

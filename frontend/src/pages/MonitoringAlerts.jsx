@@ -10,48 +10,6 @@ import {
   searchLocations,
 } from "../services/api";
 
-const DIRECT_WEATHER_CACHE_TTL = 15 * 60 * 1000;
-
-async function fetchDirectOpenMeteo(lat, lon) {
-  const cacheKey = `weather:${lat.toFixed(4)},${lon.toFixed(4)}`;
-  try {
-    const cached = JSON.parse(localStorage.getItem(cacheKey));
-    if (cached?.retrievedAt && Date.now() - cached.retrievedAt < DIRECT_WEATHER_CACHE_TTL) {
-      return { ...cached.response, cached: true, stale: false, live: false };
-    }
-  } catch {}
-
-  const params = new URLSearchParams({
-    latitude: String(lat), longitude: String(lon),
-    current: "temperature_2m,relative_humidity_2m,rain,precipitation,weather_code",
-    daily: "precipitation_sum,rain_sum", timezone: "auto", forecast_days: "1",
-  });
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: controller.signal });
-    if (!response.ok) throw new Error(`Open-Meteo unavailable (${response.status})`);
-    const data = await response.json();
-    const current = data.current || {};
-    const daily = data.daily || {};
-    const result = {
-      available: true, source: "Open-Meteo", live: true, cached: false, stale: false,
-      latitude: data.latitude, longitude: data.longitude, timestamp: current.time,
-      last_updated: new Date().toISOString(), temperature_c: current.temperature_2m,
-      relative_humidity_pct: current.relative_humidity_2m,
-      current_rain_mm: current.rain, current_precipitation_mm: current.precipitation,
-      daily_rain_sum_mm: Array.isArray(daily.rain_sum) ? daily.rain_sum[0] : daily.rain_sum,
-      daily_precipitation_sum_mm: Array.isArray(daily.precipitation_sum) ? daily.precipitation_sum[0] : daily.precipitation_sum,
-      weather_code: current.weather_code,
-      note: "Daily rainfall sum is a forecast value; it is not ground observation.",
-    };
-    localStorage.setItem(cacheKey, JSON.stringify({ retrievedAt: Date.now(), response: result }));
-    return result;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export default function MonitoringAlerts() {
   const [query, setQuery] = useState("Hyderabad");
   const [locations, setLocations] = useState([]);
@@ -66,7 +24,6 @@ export default function MonitoringAlerts() {
     min_risk_level: "High",
   });
   const [prefsSaved, setPrefsSaved] = useState(false);
-  const [loadingWeather, setLoadingWeather] = useState(false);
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -100,21 +57,12 @@ export default function MonitoringAlerts() {
     weatherRequestRef.current = requestKey;
     setWeatherLoading(true);
     setWeatherErr("");
+    setWeather(null);
     getWeather(lat, lon, forceRefresh)
       .then((r) => setWeather(r.data))
-      .catch(async (err) => {
-        try {
-          fetchDirectOpenMeteo(Number(lat), Number(lon))
-            .then((direct) => {
-              setWeather(direct);
-              setWeatherErr("");
-              setWeatherLoading(false);
-            })
-            .catch(() => {});
-        } catch {
-          const data = err.response?.data;
-          setWeatherErr(data?.error || "Weather API unavailable. No cached weather observation is available.");
-        }
+      .catch((err) => {
+        const data = err.response?.data;
+        setWeatherErr(data?.error || "Weather API unavailable. No cached weather observation is available.");
       })
       .finally(() => {
         weatherRequestRef.current = null;
@@ -227,7 +175,7 @@ export default function MonitoringAlerts() {
         )}
 
         {weather?.available ? (
-          <div className="grid gap-4 sm:grid-cols-4 rounded-lg bg-slate-50 p-4 text-sm">
+          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6 rounded-lg bg-slate-50 p-4 text-sm">
             <div>
               <span className="text-xs text-slate-500">Temperature</span>
               <p className="mt-1 flex items-center gap-1 font-bold text-slate-900">
@@ -253,13 +201,32 @@ export default function MonitoringAlerts() {
               <p className="mt-1 text-xs font-medium text-slate-700">
                 {weather.timestamp || weather.last_updated || "Unavailable"}
               </p>
+            </div>
+            <div>
+              <span className="text-xs text-slate-500">Weather Data Status</span>
               <p className="mt-1 text-[11px] text-slate-500">
-                {weather.stale ? "Stale cached data" : weather.cached ? "Cached data" : "Live data"} · {weather.source}
+                {weather.stale ? "Cached (stale)" : weather.live ? "Live" : "Cached"}
               </p>
+            </div>
+            <div>
+              <span className="text-xs text-slate-500">Last Updated</span>
+              <p className="mt-1 text-xs font-medium text-slate-700">
+                {weather.last_updated || "Unavailable"}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">Source: {weather.source || "Open-Meteo"}</p>
             </div>
           </div>
         ) : weatherLoading ? null : (
-          <p className="text-sm text-slate-500">Weather data not available.</p>
+          <div className="text-sm text-slate-500">
+            <p>Weather data status: Unavailable.</p>
+            <p>Last updated: Unavailable · Source: Open-Meteo</p>
+          </div>
+        )}
+
+        {!weather?.available && !weatherLoading && (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            Weather is unavailable. Model-generated alerts below are not verified against live weather; unavailable rainfall is not treated as zero.
+          </p>
         )}
 
         <div className="flex justify-end">
